@@ -590,24 +590,31 @@ export const UserSettingsContent: React.FC = () => {
                                 )
                             }
 
-                            <Col span={24}>
-                                <Row gutter={ROW_GUTTER_MID} align='middle'>
-                                    <Col>
-                                        <Button
-                                            type='secondary'
-                                            size='medium'
-                                            danger
-                                            id='delete-profile'
-                                            onClick={handleDeleteProfileClick}
-                                        >
-                                            {DeleteProfileTitle}
-                                        </Button>
+                            {
+                                // Sudo token requires a verified email or a phone to identify the user
+                                ((user?.email && user?.isEmailVerified) || user?.phone) && (
+                                    <Col span={24}>
+                                        <Row gutter={ROW_GUTTER_MID} align='middle'>
+                                            <Col>
+                                                <Button
+                                                    type='secondary'
+                                                    size='medium'
+                                                    danger
+                                                    id='delete-profile'
+                                                    onClick={handleDeleteProfileClick}
+                                                >
+                                                    {DeleteProfileTitle}
+                                                </Button>
+                                            </Col>
+                                        </Row>
                                     </Col>
-                                </Row>
-                            </Col>
+                                )
+                            }
                             <Modal
                                 open={deleteProfileConfirmModalShown}
-                                onCancel={() => setDeleteProfileConfirmModalShown(false)}
+                                onCancel={() => {
+                                    if (!isDeletingProfile) setDeleteProfileConfirmModalShown(false)
+                                }}
                                 title={DeleteProfileConfirmTitle}
                                 footer={[
                                     <Button

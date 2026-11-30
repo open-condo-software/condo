@@ -148,31 +148,7 @@ const ResetUserService = new GQLCustomSchema('ResetUserService', {
                     if (sudoToken.user !== user.id) throw new GQLError(ERRORS.OPERATION_FAILED, context)
                 }
 
-                const newUserData = {
-                    dv: 1,
-                    sender,
-                    phone: null,
-                    email: null,
-                    password: null,
-                    isPhoneVerified: false,
-                    isEmailVerified: false,
-                    isAdmin: false,
-                    isSupport: false,
-                }
-
-                if (!saveName) {
-                    newUserData.name = DELETED_USER_NAME
-                }
-
-                await User.update(context, user.id, newUserData)
-
-                if (sudoToken) {
-                    await UserSudoToken.update(context, sudoToken.id, {
-                        dv: 1, sender,
-                        remainingUses: sudoToken.remainingUses - 1,
-                    })
-                }
-
+                // Irreversible credential wipe goes last: on failure anywhere above the user keeps credentials and can retry
                 const employees = await find('OrganizationEmployee', { user: { id: user.id }, deletedAt: null })
                 for (const employee of employees) {
                     await OrganizationEmployee.softDelete(context, employee.id, 'id', { dv: 1, sender })
@@ -196,6 +172,31 @@ const ResetUserService = new GQLCustomSchema('ResetUserService', {
                 for (const externalIdentity of accordingUserExternalIdentity) {
                     await UserExternalIdentity.softDelete(context, externalIdentity.id, 'id', { dv: 1, sender })
                 }
+
+                if (sudoToken) {
+                    await UserSudoToken.update(context, sudoToken.id, {
+                        dv: 1, sender,
+                        remainingUses: sudoToken.remainingUses - 1,
+                    })
+                }
+
+                const newUserData = {
+                    dv: 1,
+                    sender,
+                    phone: null,
+                    email: null,
+                    password: null,
+                    isPhoneVerified: false,
+                    isEmailVerified: false,
+                    isAdmin: false,
+                    isSupport: false,
+                }
+
+                if (!saveName) {
+                    newUserData.name = DELETED_USER_NAME
+                }
+
+                await User.update(context, user.id, newUserData)
 
                 // remove RecurrentPaymentContext
                 await removeOrphansRecurrentPaymentContexts.delay({
