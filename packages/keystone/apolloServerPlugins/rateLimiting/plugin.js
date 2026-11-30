@@ -3,7 +3,7 @@ const ms = require('ms')
 const { GQLError, GQLErrorCode: { TOO_MANY_REQUESTS } } = require('@open-condo/keystone/errors')
 const { getKVClient } = require('@open-condo/keystone/kv')
 
-const { applyRateLimitDefaults, validatePluginOptions } = require('./config.utils')
+const { validatePluginOptions } = require('./config.utils')
 const {
     DEFAULT_MAX_TOTAL_RESULTS,
     DEFAULT_MUTATION_WEIGHT,
@@ -76,17 +76,23 @@ class ApolloRateLimitingPlugin {
         if (keystone.queryLimits && keystone.queryLimits.maxTotalResults) {
             this.#maxTotalResults = keystone.queryLimits.maxTotalResults
         }
-        const quotaOptions = applyRateLimitDefaults(opts)
-        this.#authedQuota = quotaOptions.authedQuota
-        this.#nonAuthedQuota = quotaOptions.nonAuthedQuota
-        this.#quotaWindowInMS = ms(quotaOptions.window)
-        this.#customQuotas = quotaOptions.customQuotas
-
+        if (opts.window) {
+            this.#quotaWindowInMS = ms(opts.window)
+        }
+        if (opts.authedQuota) {
+            this.#authedQuota = opts.authedQuota
+        }
+        if (opts.nonAuthedQuota) {
+            this.#nonAuthedQuota = opts.nonAuthedQuota
+        }
         if (opts.whereScalingFactor) {
             this.#whereScalingFactor = opts.whereScalingFactor
         }
         if (opts.pageLimit) {
             this.#pageLimit = opts.pageLimit
+        }
+        if (opts.customQuotas) {
+            this.#customQuotas = opts.customQuotas
         }
     }
 

@@ -2,7 +2,11 @@ const conf = require('@open-condo/config')
 const { getKVClient } = require('@open-condo/keystone/kv')
 const { getLogger } = require('@open-condo/keystone/logging')
 
-const { applyRateLimitDefaults } = require('./config.utils')
+const {
+    DEFAULT_AUTHED_QUOTA,
+    DEFAULT_NON_AUTHED_QUOTA,
+    DEFAULT_QUOTA_WINDOW,
+} = require('./constants')
 const { resolveAllowedQuota, resolveQuotaIdentity } = require('./request.utils')
 
 const logger = getLogger()
@@ -38,17 +42,17 @@ async function getComplexityRateLimits ({ userId, ip }) {
         return { enabled: false }
     }
 
-    const quotaOptions = applyRateLimitDefaults(readRateLimitConfig())
+    const rateLimitConfig = readRateLimitConfig()
     const isAuthed = Boolean(userId)
     const { identityPrefix, identifier, key } = resolveQuotaIdentity({ isAuthed, userId, ip })
     const limit = resolveAllowedQuota({
         isAuthed,
         identifier,
-        authedQuota: quotaOptions.authedQuota,
-        nonAuthedQuota: quotaOptions.nonAuthedQuota,
-        customQuotas: quotaOptions.customQuotas,
+        authedQuota: rateLimitConfig.authedQuota || DEFAULT_AUTHED_QUOTA,
+        nonAuthedQuota: rateLimitConfig.nonAuthedQuota || DEFAULT_NON_AUTHED_QUOTA,
+        customQuotas: rateLimitConfig.customQuotas || {},
     })
-    const window = quotaOptions.window
+    const window = rateLimitConfig.window || DEFAULT_QUOTA_WINDOW
 
     try {
         const redisClient = getKVClient(WHOAMI_KV_CLIENT_NAME)

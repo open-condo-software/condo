@@ -7,6 +7,7 @@ const { getComplexityRateLimits } = require('@open-condo/keystone/apolloServerPl
 const SECRET_HEADERS = new Set([
     'cookie',
     'authorization',
+    'proxy-authenticate',
     'proxy-authorization',
     'x-proxy-signature',
     'set-cookie',

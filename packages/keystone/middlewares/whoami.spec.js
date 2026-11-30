@@ -134,6 +134,7 @@ describe('WhoAmIMiddleware', () => {
         const { body } = await getWhoAmI({
             cookie: 'session=secret',
             authorization: 'Bearer secret-token',
+            'proxy-authenticate': 'Basic realm="proxy"',
             'proxy-authorization': 'Basic secret',
             'x-proxy-signature': 'sig',
             'set-cookie': 'a=b',
@@ -143,6 +144,7 @@ describe('WhoAmIMiddleware', () => {
 
         expect(body.headers.cookie).toBeUndefined()
         expect(body.headers.authorization).toBeUndefined()
+        expect(body.headers['proxy-authenticate']).toBeUndefined()
         expect(body.headers['proxy-authorization']).toBeUndefined()
         expect(body.headers['x-proxy-signature']).toBeUndefined()
         expect(body.headers['set-cookie']).toBeUndefined()
