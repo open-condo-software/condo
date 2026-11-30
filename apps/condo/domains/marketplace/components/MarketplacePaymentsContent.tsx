@@ -37,7 +37,7 @@ const { publicRuntimeConfig: { defaultCurrencyCode } } = getConfig()
 const ROW_GUTTERS: RowProps['gutter'] = [16, 16]
 
 interface MarketplacePaymentsContentProps {
-    testingReceiptDateFilterClearedRef: React.MutableRefObject<string | null>
+    testingReceiptDateFilterClearedRef: React.MutableRefObject<Set<string>>
 }
 
 const MarketplacePaymentsTable: React.FC<MarketplacePaymentsContentProps> = ({ testingReceiptDateFilterClearedRef }) => {
@@ -60,7 +60,7 @@ const MarketplacePaymentsTable: React.FC<MarketplacePaymentsContentProps> = ({ t
 
 interface MarketplacePaymentsTableContentProps {
     isAlertLoading: boolean
-    testingReceiptDateFilterClearedRef: React.MutableRefObject<string | null>
+    testingReceiptDateFilterClearedRef: React.MutableRefObject<Set<string>>
 }
 
 const MarketplacePaymentsTableContent: React.FC<MarketplacePaymentsTableContentProps> = ({
@@ -191,8 +191,8 @@ const MarketplacePaymentsTableContent: React.FC<MarketplacePaymentsTableContentP
     const [dateRange, setDateRange] = useDateRangeSearch('createdAt')
 
     useEffect(() => {
-        if (lastTestingPosReceipt && !isLastTestingPosReceiptLoading && orgId && testingReceiptDateFilterClearedRef.current !== orgId) {
-            testingReceiptDateFilterClearedRef.current = orgId
+        if (lastTestingPosReceipt && !isLastTestingPosReceiptLoading && orgId && !testingReceiptDateFilterClearedRef.current.has(orgId)) {
+            testingReceiptDateFilterClearedRef.current.add(orgId)
             setDateRange(null)
         }
     }, [isLastTestingPosReceiptLoading, lastTestingPosReceipt, orgId, setDateRange, testingReceiptDateFilterClearedRef])

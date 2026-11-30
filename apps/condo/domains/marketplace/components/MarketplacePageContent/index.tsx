@@ -20,7 +20,7 @@ import { MarketplaceInvoicesContent } from '@condo/domains/marketplace/component
 import { MarketplaceItemsContent } from '@condo/domains/marketplace/components/MarketItemContent'
 import { MarketplacePaymentsContent } from '@condo/domains/marketplace/components/MarketplacePaymentsContent'
 import { useQueryTab } from '@condo/domains/marketplace/hooks/useQueryTab'
-import { MARKETPLACE_PAGE_TYPES } from '@condo/domains/marketplace/utils/clientSchema'
+import { MarketplacePageTypes, MARKETPLACE_PAGE_TYPES } from '@condo/domains/marketplace/utils/clientSchema'
 
 import { useAcquiringContext } from './ContextProvider'
 
@@ -41,7 +41,8 @@ export const MarketplacePageContent = () => {
 
     const router = useRouter()
     const hasInitializedFiltersRef = useRef(false)
-    const testingReceiptDateFilterClearedRef = useRef<string | null>(null)
+    const previousTabRef = useRef<MarketplacePageTypes | null>(null)
+    const testingReceiptDateFilterClearedRef = useRef(new Set<string>())
     const userOrganization = useOrganization()
     const { acquiringContext } = useAcquiringContext()
     const marketplaceIsSetup = acquiringContext && get(acquiringContext, 'invoiceStatus') === CONTEXT_FINISHED_STATUS
@@ -56,11 +57,14 @@ export const MarketplacePageContent = () => {
             ? MARKETPLACE_PAGE_TYPES[router.query.tab]
             : null
         const resolvedTab = tabFromQuery || currentTab
+        const previousTab = previousTabRef.current
+        previousTabRef.current = resolvedTab
         const canReadCurrentTab = resolvedTab === MARKETPLACE_PAGE_TYPES.bills
             ? canReadInvoices
             : resolvedTab === MARKETPLACE_PAGE_TYPES.payments && canReadPayments
+        const isReturningFromServices = previousTab === MARKETPLACE_PAGE_TYPES.services
 
-        if (!router.isReady || !canReadCurrentTab || hasInitializedFiltersRef.current) return
+        if (!router.isReady || !canReadCurrentTab || (hasInitializedFiltersRef.current && !isReturningFromServices)) return
 
         hasInitializedFiltersRef.current = true
         const filters = getFiltersFromQuery(router.query)
