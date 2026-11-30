@@ -52,7 +52,7 @@ const SumPaymentsService = new GQLCustomSchema('SumPaymentsService', {
     queries: [
         {
             access: access.canSumPayments,
-            schema: '_allPaymentsSum(data: PaymentsSumInput!): PaymentsSumOutput',
+            schema: 'DOMA-13794(data: PaymentsSumInput!): PaymentsSumOutput',
             doc: {
                 summary: 'Sum of payments by organization or sum of payments files by acquiring context',
                 description: 'Calculate sum of payments for organization or sum of payments files for acquiring context',

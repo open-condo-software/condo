@@ -13,7 +13,7 @@ import DateRangePicker from '@condo/domains/common/components/Pickers/DateRangeP
 
 const ROW_GUTTER: [Gutter, Gutter] = [8, 20]
 
-type DatePickerProps = Pick<React.ComponentProps<typeof DateRangePicker>, 'value' | 'onChange' | 'placeholder'>
+type DatePickerProps = Pick<React.ComponentProps<typeof DateRangePicker>, 'allowClear' | 'disabledDate' | 'onChange' | 'placeholder' | 'value'>
 
 type PaymentsTableFilterBarProps = {
     search: {

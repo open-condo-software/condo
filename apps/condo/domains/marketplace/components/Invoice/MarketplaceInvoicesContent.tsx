@@ -3,38 +3,32 @@ import { Col, Row } from 'antd'
 import dayjs from 'dayjs'
 import get from 'lodash/get'
 import { useRouter } from 'next/router'
-import React, { useCallback, useEffect, useMemo } from 'react'
+import React, { useCallback, useMemo } from 'react'
 
-import { Search } from '@open-condo/icons'
 import { useIntl } from '@open-condo/next/intl'
 import { useOrganization } from '@open-condo/next/organization'
 import { ActionBar, Button } from '@open-condo/ui'
-import { colors } from '@open-condo/ui/colors'
-import { useBreakpoints } from '@open-condo/ui/dist/hooks'
 
-import Input from '@condo/domains/common/components/antd/Input'
+import { PaymentsTableFilterBar } from '@condo/domains/acquiring/components/payments/PaymentsTableFilterBar'
 import { EmptyListContent } from '@condo/domains/common/components/EmptyListContent'
 import { Loader } from '@condo/domains/common/components/Loader'
-import DateRangePicker from '@condo/domains/common/components/Pickers/DateRangePicker'
 import { DEFAULT_PAGE_SIZE, Table } from '@condo/domains/common/components/Table/Index'
-import { TableFiltersContainer } from '@condo/domains/common/components/TableFiltersContainer'
 import { useDateRangeSearch } from '@condo/domains/common/hooks/useDateRangeSearch'
 import { useQueryMappers } from '@condo/domains/common/hooks/useQueryMappers'
 import { useSearch } from '@condo/domains/common/hooks/useSearch'
-import { getFiltersQueryData } from '@condo/domains/common/utils/filters.utils'
-import { updateQuery } from '@condo/domains/common/utils/helpers'
-import { getFiltersFromQuery, getPageIndexFromOffset, parseQuery } from '@condo/domains/common/utils/tables.utils'
+import { getPageIndexFromOffset, parseQuery } from '@condo/domains/common/utils/tables.utils'
 import { useMarketplaceInvoicesFilters } from '@condo/domains/marketplace/hooks/useMarketplaceInvoicesFilters'
 import { useMarketplaceInvoicesTableColumns } from '@condo/domains/marketplace/hooks/useMarketplaceInvoicesTableColumns'
-import { Invoice, MARKETPLACE_PAGE_TYPES } from '@condo/domains/marketplace/utils/clientSchema'
+import { Invoice } from '@condo/domains/marketplace/utils/clientSchema'
 
 
 const TableContent = () => {
     const intl = useIntl()
     const SearchPlaceholder = intl.formatMessage({ id: 'filters.FullSearch' })
+    const StartDateMessage = intl.formatMessage({ id: 'pages.condo.meter.StartDate' })
+    const EndDateMessage = intl.formatMessage({ id: 'pages.condo.meter.EndDate' })
     const CreateInvoiceMessage = intl.formatMessage({ id: 'pages.condo.marketplace.invoice.invoiceList.createInvoice' })
 
-    const breakpoints = useBreakpoints()
     const router = useRouter()
     const { organization, link } = useOrganization()
     const role = get(link, ['role'], {})
@@ -69,22 +63,8 @@ const TableContent = () => {
     })
 
     const [search, handleSearchChange] = useSearch()
-    const handleSearch = useCallback((e) => handleSearchChange(e.target.value), [handleSearchChange])
 
     const [dateRange, setDateRange] = useDateRangeSearch('createdAt')
-    const filtersFromQuery = useMemo(() => getFiltersFromQuery(router.query), [router.query])
-
-    useEffect(() => {
-        const createdAt = [dayjs().subtract(6, 'days').toString(), dayjs().toString()]
-        const newParameters = getFiltersQueryData(
-            { ...filtersFromQuery, createdAt }
-        )
-        updateQuery(router, {
-            newParameters: { ...newParameters, tab: MARKETPLACE_PAGE_TYPES.bills },
-        }, {
-            routerAction: 'replace', resetOldParameters: false, shallow: true,
-        })
-    }, [])
 
     const disabledDate = useCallback((currentDate) => {
         return currentDate && currentDate < dayjs().subtract(12, 'month')
@@ -96,31 +76,16 @@ const TableContent = () => {
 
     return (
         <Row gutter={[0, 40]}>
-            <Col span={24}>
-                <TableFiltersContainer>
-                    <Row gutter={[16, 16]} align='middle'>
-                        <Col span={24}>
-                            <Input
-                                placeholder={SearchPlaceholder}
-                                onChange={handleSearch}
-                                value={search}
-                                allowClear
-                                suffix={<Search size='medium' color={colors.gray[7]} />}
-                            />
-                        </Col>
-                        <Col span={!breakpoints.TABLET_SMALL && 24}>
-                            <DateRangePicker
-                                style={!breakpoints.TABLET_SMALL ? { width: '100%' } : null}
-                                value={dateRange}
-                                onChange={setDateRange}
-                                allowClear
-                                disabledDate={disabledDate}
-                                defaultValue={[dayjs().subtract(6, 'days'), dayjs()]}
-                            />
-                        </Col>
-                    </Row>
-                </TableFiltersContainer>
-            </Col>
+            <PaymentsTableFilterBar
+                search={{ value: search, placeholder: SearchPlaceholder, onChange: handleSearchChange }}
+                datePickerProps={{
+                    value: dateRange,
+                    onChange: setDateRange,
+                    allowClear: true,
+                    disabledDate,
+                    placeholder: [StartDateMessage, EndDateMessage],
+                }}
+            />
             <Col span={24}>
                 <Table
                     totalRows={totalInvoices}

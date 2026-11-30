@@ -28,17 +28,21 @@ async function canSumPayments ({ args: { data: { paymentsWhere, paymentsFilesWhe
     }
 
     if (paymentsFilesWhere) {
-        const contextId = get(paymentsFilesWhere, ['context', 'id'], null)
-        if (!contextId) return false
+        const contextId = paymentsFilesWhere?.context?.id
+        const contextIds = contextId ? [contextId] : paymentsFilesWhere?.context?.id_in
+        if (!Array.isArray(contextIds) || !contextIds.length) return false
 
-        const [context] = await find('AcquiringIntegrationContext', {
-            id: contextId,
+        const uniqueContextIds = [...new Set(contextIds)]
+
+        const contexts = await find('AcquiringIntegrationContext', {
+            id_in: uniqueContextIds,
             deletedAt: null,
         })
 
-        if (!context) return false
+        if (contexts.length !== uniqueContextIds.length) return false
 
-        return await checkPermissionsInEmployedOrganizations(context, user, context.organization, 'canReadPayments')
+        const organizationIds = [...new Set(contexts.map(({ organization }) => organization))]
+        return await checkPermissionsInEmployedOrganizations(context, user, organizationIds, 'canReadPayments')
     }
 
     return false
