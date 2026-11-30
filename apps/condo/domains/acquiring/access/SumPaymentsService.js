@@ -9,6 +9,23 @@ const { find } = require('@open-condo/keystone/schema')
 const { checkPermissionsInEmployedOrganizations } = require('@condo/domains/organization/utils/accessSchema')
 const { canDirectlyExecuteService } = require('@condo/domains/user/utils/directAccess')
 
+async function canSumPaymentsFiles (context, user, paymentsFilesWhere) {
+    const contextId = paymentsFilesWhere?.context?.id
+    const contextIds = contextId ? [contextId] : paymentsFilesWhere?.context?.id_in
+    if (!Array.isArray(contextIds) || !contextIds.length) return false
+
+    const uniqueContextIds = [...new Set(contextIds)]
+    const contexts = await find('AcquiringIntegrationContext', {
+        id_in: uniqueContextIds,
+        deletedAt: null,
+    })
+
+    if (contexts.length !== uniqueContextIds.length) return false
+
+    const organizationIds = [...new Set(contexts.map(({ organization }) => organization))]
+    return await checkPermissionsInEmployedOrganizations(context, user, organizationIds, 'canReadPayments')
+}
+
 async function canSumPayments ({ args: { data: { paymentsWhere, paymentsFilesWhere } }, authentication: { item: user }, context, gqlName }) {
     if (!user) return throwAuthenticationError()
     if (user.deletedAt) return false
@@ -27,19 +44,7 @@ async function canSumPayments ({ args: { data: { paymentsWhere, paymentsFilesWhe
         return await checkPermissionsInEmployedOrganizations(context, user, organizationId, 'canReadPayments')
     }
 
-    if (paymentsFilesWhere) {
-        const contextId = get(paymentsFilesWhere, ['context', 'id'], null)
-        if (!contextId) return false
-
-        const [context] = await find('AcquiringIntegrationContext', {
-            id: contextId,
-            deletedAt: null,
-        })
-
-        if (!context) return false
-
-        return await checkPermissionsInEmployedOrganizations(context, user, context.organization, 'canReadPayments')
-    }
+    if (paymentsFilesWhere) return await canSumPaymentsFiles(context, user, paymentsFilesWhere)
 
     return false
 }

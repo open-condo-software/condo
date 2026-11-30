@@ -220,6 +220,22 @@ describe('SumPaymentsService', () => {
                 expect(String(sum)).toEqual(manualSum)
             })
 
+            test('employee with canReadPayments can sum payments files from multiple contexts', async () => {
+                const [firstContext] = await createTestAcquiringIntegrationContext(admin, organization, integration)
+                const [secondContext] = await createTestAcquiringIntegrationContext(admin, organization, integration)
+                const { sum: firstContextSum } = await createPaymentsFilesAndGetSum(admin, firstContext, 5)
+                const { sum: secondContextSum } = await createPaymentsFilesAndGetSum(admin, secondContext, 5)
+                const [role] = await createTestOrganizationEmployeeRole(admin, organization, {
+                    canReadPayments: true,
+                })
+                const employeeClient = await makeClientWithNewRegisteredAndLoggedInUser()
+                await createTestOrganizationEmployee(admin, organization, employeeClient.user, role)
+                const paymentsFilesWhere = { context: { id_in: [firstContext.id, secondContext.id] } }
+                const { sum } = await sumPaymentsByTestClient(employeeClient, { paymentsFilesWhere })
+
+                expect(sum).toEqual(Big(firstContextSum).plus(secondContextSum).toFixed(8))
+            })
+
             test('employee without canReadPayments can\'t sum payments', async () => {
                 const [role] = await createTestOrganizationEmployeeRole(admin, organization, {
                     canReadPayments: false,

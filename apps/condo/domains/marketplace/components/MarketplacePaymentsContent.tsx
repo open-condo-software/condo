@@ -1,100 +1,46 @@
-import { useQuery } from '@apollo/client'
 import { Payment as PaymentType, PaymentStatusType, PaymentWhereInput, SortPaymentsBy } from '@app/condo/schema'
-import styled from '@emotion/styled'
 import { Col, Row, RowProps, Space, Spin } from 'antd'
 import { TableRowSelection } from 'antd/lib/table/interface'
 import dayjs from 'dayjs'
 import get from 'lodash/get'
 import getConfig from 'next/config'
 import { useRouter } from 'next/router'
-import React, { CSSProperties, useCallback, useEffect, useMemo, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useState } from 'react'
 
-import { Search } from '@open-condo/icons'
 import { useIntl } from '@open-condo/next/intl'
 import { useOrganization } from '@open-condo/next/organization'
-import { Button, Modal, Checkbox, Typography, Tour } from '@open-condo/ui'
+import { Button, Modal, Typography, Tour } from '@open-condo/ui'
 import { colors } from '@open-condo/ui/colors'
-import { useBreakpoints } from '@open-condo/ui/dist/hooks'
 
-import { PaymentsSumTable } from '@condo/domains/acquiring/components/payments/PaymentsSumTable'
-import { EXPORT_PAYMENTS_TO_EXCEL, SUM_PAYMENTS_QUERY } from '@condo/domains/acquiring/gql'
+import { PaymentsSummary } from '@condo/domains/acquiring/components/payments/PaymentsSummary'
+import { PaymentsTableFilterBar } from '@condo/domains/acquiring/components/payments/PaymentsTableFilterBar'
+import { EXPORT_PAYMENTS_TO_EXCEL } from '@condo/domains/acquiring/gql'
+import usePaymentsSum from '@condo/domains/acquiring/hooks/usePaymentsSum'
 import { usePosIntegrationAlert } from '@condo/domains/acquiring/hooks/usePosIntegrationAlert'
 import { usePosIntegrationLastTestingPosReceipt } from '@condo/domains/acquiring/hooks/usePosIntegrationLastTestingPosReceipt'
 import { Payment } from '@condo/domains/acquiring/utils/clientSchema'
-import Input from '@condo/domains/common/components/antd/Input'
 import { TablePageContent } from '@condo/domains/common/components/containers/BaseLayout/BaseLayout'
 import { EmptyListContent } from '@condo/domains/common/components/EmptyListContent'
 import { ExportToExcelActionBar } from '@condo/domains/common/components/ExportToExcelActionBar'
 import { Loader } from '@condo/domains/common/components/Loader'
-import DateRangePicker from '@condo/domains/common/components/Pickers/DateRangePicker'
 import { DEFAULT_PAGE_SIZE, Table } from '@condo/domains/common/components/Table/Index'
 import { getMoneyRender } from '@condo/domains/common/components/Table/Renders'
-import { TableFiltersContainer } from '@condo/domains/common/components/TableFiltersContainer'
 import { useDateRangeSearch } from '@condo/domains/common/hooks/useDateRangeSearch'
 import { useQueryMappers } from '@condo/domains/common/hooks/useQueryMappers'
 import { useSearch } from '@condo/domains/common/hooks/useSearch'
-import { getFiltersQueryData } from '@condo/domains/common/utils/filters.utils'
-import { updateQuery } from '@condo/domains/common/utils/helpers'
-import { getFiltersFromQuery, getPageIndexFromOffset, parseQuery } from '@condo/domains/common/utils/tables.utils'
+import { getPageIndexFromOffset, parseQuery } from '@condo/domains/common/utils/tables.utils'
 import { useMarketplacePaymentsFilters } from '@condo/domains/marketplace/hooks/useMarketplacePaymentsFilters'
 import { useMarketplacePaymentTableColumns } from '@condo/domains/marketplace/hooks/useMarketplacePaymentTableColumns'
-import { MARKETPLACE_PAGE_TYPES } from '@condo/domains/marketplace/utils/clientSchema'
 
 const { publicRuntimeConfig: { defaultCurrencyCode } } = getConfig()
 
 const ROW_GUTTERS: RowProps['gutter'] = [16, 16]
-const SUM_BAR_COL_GUTTER: RowProps['gutter'] = [40, 0]
-const QUICK_FILTERS_COL_STYLE: CSSProperties = { alignSelf: 'center' }
 
-function usePaymentsSum (whereQuery: PaymentWhereInput) {
-    const { data, error, loading } = useQuery(SUM_PAYMENTS_QUERY, {
-        fetchPolicy: 'cache-first',
-        variables: {
-            where: {
-                ...whereQuery,
-            },
-        },
-    })
-    return { data, error, loading }
+interface MarketplacePaymentsContentProps {
+    testingReceiptDateFilterClearedRef: React.MutableRefObject<Set<string>>
 }
 
-interface IPaymentsSumInfoProps {
-    title: string
-    message: string
-    currencyCode?: string
-    type?: 'success' | 'warning'
-    loading: boolean
-}
-
-const PaymentsInfoWrapper = styled.div`
-    & .condo-typography {
-      margin-right: 8px;
-    }
-`
-
-const MarketplacePaymentsSumInfo: React.FC<IPaymentsSumInfoProps> = ({
-    title,
-    message,
-    currencyCode = defaultCurrencyCode,
-    type,
-    loading,
-}) => {
-    const intl = useIntl()
-
-    return (
-        <PaymentsInfoWrapper>
-            <Typography.Text type='secondary'>{title}</Typography.Text>
-            <Typography.Text
-                type={type}
-                strong={true}
-            >
-                {loading ? '…' : getMoneyRender(intl, currencyCode)(message)}
-            </Typography.Text>
-        </PaymentsInfoWrapper>
-    )
-}
-
-const MarketplacePaymentsTable = () => {
+const MarketplacePaymentsTable: React.FC<MarketplacePaymentsContentProps> = ({ testingReceiptDateFilterClearedRef }) => {
     const { PosIntegrationAlert, loading: isAlertLoading } = usePosIntegrationAlert()
 
     return (
@@ -103,7 +49,10 @@ const MarketplacePaymentsTable = () => {
             {isAlertLoading ? (
                 <Spin size='large' />
             ) : (
-                <MarketplacePaymentsTableContent isAlertLoading={isAlertLoading} />
+                <MarketplacePaymentsTableContent
+                    isAlertLoading={isAlertLoading}
+                    testingReceiptDateFilterClearedRef={testingReceiptDateFilterClearedRef}
+                />
             )}
         </Space>
     )
@@ -111,31 +60,30 @@ const MarketplacePaymentsTable = () => {
 
 interface MarketplacePaymentsTableContentProps {
     isAlertLoading: boolean
+    testingReceiptDateFilterClearedRef: React.MutableRefObject<Set<string>>
 }
 
-const MarketplacePaymentsTableContent: React.FC<MarketplacePaymentsTableContentProps> = ({ isAlertLoading }) => {
+const MarketplacePaymentsTableContent: React.FC<MarketplacePaymentsTableContentProps> = ({
+    isAlertLoading,
+    testingReceiptDateFilterClearedRef,
+}) => {
     const intl = useIntl()
     const { lastTestingPosReceipt, loading: isLastTestingPosReceiptLoading, refetch: refetchLastTestingPosReceipt, b2bAppContext: posIntegrationContext } = usePosIntegrationLastTestingPosReceipt({
         skipUntilAuthenticated: isAlertLoading,
     })
-    // Track if date range has been cleared for testing receipt to prevent the effect from running
-    // multiple times and interfering with tab navigation (e.g., switching to bills or services tab)
-    const hasDateRangeBeenClearedRef = React.useRef(false)
     const SearchPlaceholder = intl.formatMessage({ id: 'filters.FullSearch' })
+    const StartDateMessage = intl.formatMessage({ id: 'pages.condo.meter.StartDate' })
+    const EndDateMessage = intl.formatMessage({ id: 'pages.condo.meter.EndDate' })
     const ClearListSelectedRowMessage = intl.formatMessage({ id: 'global.cancelSelection' })
     const AllPaymentsSumMessage = intl.formatMessage({ id: 'pages.condo.marketplace.payments.stats.allPayment' })
     const DonePaymentsSumMessage = intl.formatMessage({ id: 'pages.condo.marketplace.payments.stats.donePayment' })
     const WithdrawnPaymentsSumMessage = intl.formatMessage({ id: 'pages.condo.marketplace.payments.stats.inProcessPayment' })
     const ConfirmTitle = intl.formatMessage({ id: 'component.TicketWarningModal.ConfirmTitle' })
-    const PaymentsOnlyInDoneStatusMessage = intl.formatMessage({ id: 'pages.condo.marketplace.payments.filters.onlyDoneStatus' })
-
-    const breakpoints = useBreakpoints()
     const router = useRouter()
     const userOrganization = useOrganization()
     const orgId = get(userOrganization, ['organization', 'id'], null)
 
     const { filters, offset, sorters } = parseQuery(router.query)
-    const currentTab = router.query.tab
     const currentPageIndex = getPageIndexFromOffset(offset, DEFAULT_PAGE_SIZE)
 
     const queryMetas = useMarketplacePaymentsFilters()
@@ -160,12 +108,6 @@ const MarketplacePaymentsTableContent: React.FC<MarketplacePaymentsTableContentP
         }
     }, [isAlertLoading, refetchLastTestingPosReceipt])
 
-    const [showPaymentsOnlyInDoneStatus, setShowPaymentsOnlyInDoneStatus] = useState(false)
-    const switchShowPaymentsOnlyInDoneStatus = useCallback(
-        () => setShowPaymentsOnlyInDoneStatus(!showPaymentsOnlyInDoneStatus),
-        [showPaymentsOnlyInDoneStatus]
-    )
-
     const invoiceOrganizationQuery = useMemo(() => ({
         organization: { id: orgId },
         invoice: {
@@ -176,9 +118,9 @@ const MarketplacePaymentsTableContent: React.FC<MarketplacePaymentsTableContentP
     const searchPaymentsQuery: PaymentWhereInput = useMemo(() => {
         return {
             ...invoiceOrganizationQuery,
-            status_in: showPaymentsOnlyInDoneStatus ? [PaymentStatusType.Done] : [PaymentStatusType.Withdrawn, PaymentStatusType.Done],
+            status_in: [PaymentStatusType.Withdrawn, PaymentStatusType.Done],
         }
-    }, [orgId, showPaymentsOnlyInDoneStatus])
+    }, [invoiceOrganizationQuery])
     const sortBy = useMemo(() => sortersToSortBy(sorters) as SortPaymentsBy[], [sorters, sortersToSortBy])
 
     const {
@@ -198,50 +140,62 @@ const MarketplacePaymentsTableContent: React.FC<MarketplacePaymentsTableContentP
     })
 
     const { data: allPaymentsSum, loading: allPaymentsSumLoading } = usePaymentsSum({
-        ...filtersToWhere(filters),
-        ...invoiceOrganizationQuery,
-        status_in: [PaymentStatusType.Withdrawn, PaymentStatusType.Done],
+        paymentsWhere: {
+            ...filtersToWhere(filters),
+            ...invoiceOrganizationQuery,
+            status_in: [PaymentStatusType.Withdrawn, PaymentStatusType.Done],
+        },
     })
     const { data: donePaymentsSum, loading: donePaymentsSumLoading } = usePaymentsSum({
-        ...filtersToWhere(filters),
-        ...invoiceOrganizationQuery,
-        status_in: [PaymentStatusType.Done],
+        paymentsWhere: {
+            ...filtersToWhere(filters),
+            ...invoiceOrganizationQuery,
+            status_in: [PaymentStatusType.Done],
+        },
     })
     const { data: withdrawnPaymentsSum, loading: withdrawnPaymentsSumLoading } = usePaymentsSum({
-        ...filtersToWhere(filters),
-        ...invoiceOrganizationQuery,
-        status_in: [PaymentStatusType.Withdrawn],
+        paymentsWhere: {
+            ...filtersToWhere(filters),
+            ...invoiceOrganizationQuery,
+            status_in: [PaymentStatusType.Withdrawn],
+        },
     })
+
+    const paymentsSummaryItems = useMemo(() => ([
+        {
+            key: 'total',
+            label: AllPaymentsSumMessage,
+            value: getMoneyRender(intl, defaultCurrencyCode)(allPaymentsSum?.result?.sum),
+            loading: allPaymentsSumLoading,
+        },
+        {
+            key: 'done',
+            label: DonePaymentsSumMessage,
+            value: getMoneyRender(intl, defaultCurrencyCode)(donePaymentsSum?.result?.sum),
+            loading: donePaymentsSumLoading,
+            type: 'success' as const,
+        },
+        {
+            key: 'withdrawn',
+            label: WithdrawnPaymentsSumMessage,
+            value: getMoneyRender(intl, defaultCurrencyCode)(withdrawnPaymentsSum?.result?.sum),
+            loading: withdrawnPaymentsSumLoading,
+            type: 'warning' as const,
+        },
+    ]), [AllPaymentsSumMessage, DonePaymentsSumMessage, WithdrawnPaymentsSumMessage, allPaymentsSum?.result?.sum, allPaymentsSumLoading, donePaymentsSum?.result?.sum, donePaymentsSumLoading, intl, withdrawnPaymentsSum?.result?.sum, withdrawnPaymentsSumLoading])
 
     const [selectedRows, setSelectedRows] = useState([])
 
     const [search, handleSearchChange] = useSearch()
-    const handleSearch = useCallback((e) => { handleSearchChange(e.target.value) }, [handleSearchChange])
 
     const [dateRange, setDateRange] = useDateRangeSearch('createdAt')
-    const filtersFromQuery = useMemo(() => getFiltersFromQuery(router.query), [router.query])
 
     useEffect(() => {
-        const createdAt = [dayjs().subtract(6, 'days').toString(), dayjs().toString()]
-        const newParameters = getFiltersQueryData(
-            { ...filtersFromQuery, createdAt }
-        )
-        updateQuery(router, {
-            newParameters: { ...newParameters, tab: MARKETPLACE_PAGE_TYPES.payments },
-        }, {
-            routerAction: 'replace', resetOldParameters: false, shallow: true,
-        })
-    }, [])
-
-    useEffect(() => {
-        if (lastTestingPosReceipt && !isLastTestingPosReceiptLoading && currentTab === MARKETPLACE_PAGE_TYPES.payments && !hasDateRangeBeenClearedRef.current) {
-            hasDateRangeBeenClearedRef.current = true
+        if (lastTestingPosReceipt && !isLastTestingPosReceiptLoading && orgId && !testingReceiptDateFilterClearedRef.current.has(orgId)) {
+            testingReceiptDateFilterClearedRef.current.add(orgId)
             setDateRange(null)
-        } else if (currentTab !== MARKETPLACE_PAGE_TYPES.payments) {
-            // Reset flag when leaving the tab so it can be cleared again on return
-            hasDateRangeBeenClearedRef.current = false
         }
-    }, [lastTestingPosReceipt, isLastTestingPosReceiptLoading, currentTab, setDateRange])
+    }, [isLastTestingPosReceiptLoading, lastTestingPosReceipt, orgId, setDateRange, testingReceiptDateFilterClearedRef])
 
     const disabledDate = useCallback((currentDate) => {
         const minDate = dayjs().startOf('year').subtract(1, 'year')
@@ -297,66 +251,18 @@ const MarketplacePaymentsTableContent: React.FC<MarketplacePaymentsTableContentP
                 <Row gutter={[0, 40]}>
                     <Col span={24}>
                         <Row gutter={[0, 24]}>
+                            <PaymentsTableFilterBar
+                                search={{ value: search, placeholder: SearchPlaceholder, onChange: handleSearchChange }}
+                                datePickerProps={{
+                                    value: dateRange,
+                                    onChange: setDateRange,
+                                    allowClear: true,
+                                    disabledDate,
+                                    placeholder: [StartDateMessage, EndDateMessage],
+                                }}
+                            />
                             <Col span={24}>
-                                <TableFiltersContainer>
-                                    <Row gutter={ROW_GUTTERS} justify='start' align='middle'>
-                                        <Col span={24}>
-                                            <Input
-                                                placeholder={SearchPlaceholder}
-                                                onChange={handleSearch}
-                                                value={search}
-                                                allowClear
-                                                suffix={<Search size='medium' color={colors.gray[7]} />}
-                                            />
-                                        </Col>
-                                        <Col span={!breakpoints.TABLET_SMALL && 24}>
-                                            <DateRangePicker
-                                                style={!breakpoints.TABLET_SMALL ? { width: '100%' } : null}
-                                                value={dateRange}
-                                                onChange={setDateRange}
-                                                allowClear
-                                                disabledDate={disabledDate}
-                                                defaultValue={[dayjs().subtract(7, 'days'), dayjs()]}
-                                            />
-                                        </Col>
-                                        <Col style={QUICK_FILTERS_COL_STYLE}>
-                                            <Checkbox
-                                                checked={showPaymentsOnlyInDoneStatus}
-                                                onChange={switchShowPaymentsOnlyInDoneStatus}
-                                                children={PaymentsOnlyInDoneStatusMessage}
-                                            />
-                                        </Col>
-                                    </Row>
-                                </TableFiltersContainer>
-                            </Col>
-                            <Col span={24}>
-                                <PaymentsSumTable>
-                                    <Row justify='center' gutter={SUM_BAR_COL_GUTTER}>
-                                        <Col>
-                                            <MarketplacePaymentsSumInfo
-                                                title={AllPaymentsSumMessage}
-                                                message={get(allPaymentsSum, 'result.sum', 0)}
-                                                loading={allPaymentsSumLoading}
-                                            />
-                                        </Col>
-                                        <Col>
-                                            <MarketplacePaymentsSumInfo
-                                                title={DonePaymentsSumMessage}
-                                                message={get(donePaymentsSum, 'result.sum', 0)}
-                                                type='success'
-                                                loading={donePaymentsSumLoading}
-                                            />
-                                        </Col>
-                                        <Col>
-                                            <MarketplacePaymentsSumInfo
-                                                title={WithdrawnPaymentsSumMessage}
-                                                message={get(withdrawnPaymentsSum, 'result.sum', 0)}
-                                                type='warning'
-                                                loading={withdrawnPaymentsSumLoading}
-                                            />
-                                        </Col>
-                                    </Row>
-                                </PaymentsSumTable>
+                                <PaymentsSummary items={paymentsSummaryItems} />
                             </Col>
                         </Row>
                     </Col>
@@ -390,7 +296,7 @@ const MarketplacePaymentsTableContent: React.FC<MarketplacePaymentsTableContentP
                     footer={[
                         <Button
                             key='close'
-                            type='secondary'
+                            type='primary'
                             onClick={() => setIsStatusDescModalVisible(false)}
                         >
                             {ConfirmTitle}
@@ -410,6 +316,7 @@ const MarketplacePaymentsTableContent: React.FC<MarketplacePaymentsTableContentP
                     sortBy={sortBy}
                     exportToExcelQuery={EXPORT_PAYMENTS_TO_EXCEL}
                     disabled={total < 1}
+                    buttonType='primary'
                     actions={[
                         selectedRows.length > 0 ? <Button
                             key='clearListSelectedRow'
@@ -425,7 +332,7 @@ const MarketplacePaymentsTableContent: React.FC<MarketplacePaymentsTableContentP
     )
 }
 
-export const MarketplacePaymentsContent = () => {
+export const MarketplacePaymentsContent: React.FC<MarketplacePaymentsContentProps> = ({ testingReceiptDateFilterClearedRef }) => {
     const intl = useIntl()
     const EmptyListLabel = intl.formatMessage({ id: 'pages.condo.marketplace.payments.empty.text' })
     const EmptyListTitle = intl.formatMessage({ id: 'pages.condo.marketplace.payments.empty.title' })
@@ -458,5 +365,5 @@ export const MarketplacePaymentsContent = () => {
         )
     }
 
-    return <MarketplacePaymentsTable />
+    return <MarketplacePaymentsTable testingReceiptDateFilterClearedRef={testingReceiptDateFilterClearedRef} />
 }

@@ -1,5 +1,5 @@
 import { useGetB2BAppContextWithPosIntegrationConfigQuery } from '@app/condo/gql'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { useAuth } from '@open-condo/next/auth'
 import { useOrganization } from '@open-condo/next/organization'
@@ -14,6 +14,11 @@ export interface UsePosIntegrationLastTestingPosReceiptOptions {
     skipUntilAuthenticated?: boolean
 }
 
+interface LastTestingPosReceiptState {
+    organizationId: string | null
+    receipt: LastTestingPosReceiptData | null
+}
+
 /**
  * Hook to fetch the last testing POS receipt data.
  * Returns the POS receipt only if the system is in testing mode (i.e., when a B2B app context
@@ -25,7 +30,12 @@ export function usePosIntegrationLastTestingPosReceipt (options?: UsePosIntegrat
     const { skipUntilAuthenticated = false } = options || {}
     const { user } = useAuth()
     const { organization } = useOrganization()
-    const [lastTestingPosReceipt, setLastTestingPosReceipt] = useState<LastTestingPosReceiptData | null>(null)
+    const organizationId = organization?.id
+    const requestIdRef = useRef(0)
+    const [lastTestingPosReceiptState, setLastTestingPosReceiptState] = useState<LastTestingPosReceiptState>({
+        organizationId: null,
+        receipt: null,
+    })
     const [loading, setLoading] = useState<boolean>(true)
 
     const {
@@ -33,8 +43,8 @@ export function usePosIntegrationLastTestingPosReceipt (options?: UsePosIntegrat
         data: b2bAppContextsResult,
     } = useGetB2BAppContextWithPosIntegrationConfigQuery(
         {
-            variables: { organizationId: organization.id },
-            skip: !organization?.id,
+            variables: { organizationId },
+            skip: !organizationId,
         },
     )
 
@@ -42,7 +52,12 @@ export function usePosIntegrationLastTestingPosReceipt (options?: UsePosIntegrat
     const baseUrl = b2bAppContext?.app?.posIntegrationConfig?.fetchLastPosReceiptUrl
 
     const fetchLastTestingPosReceipt = useCallback(async () => {
+        const requestId = ++requestIdRef.current
+
+        if (!organizationId) return
+
         if (!baseUrl) {
+            setLastTestingPosReceiptState({ organizationId, receipt: null })
             setLoading(false)
             return
         }
@@ -55,9 +70,7 @@ export function usePosIntegrationLastTestingPosReceipt (options?: UsePosIntegrat
                 requestUrl.searchParams.set('condoUserId', user.id)
             }
 
-            if (organization?.id) {
-                requestUrl.searchParams.set('condoOrganizationId', organization.id)
-            }
+            requestUrl.searchParams.set('condoOrganizationId', organizationId)
 
             const response = await fetch(requestUrl.toString(), {
                 method: 'GET',
@@ -66,30 +79,40 @@ export function usePosIntegrationLastTestingPosReceipt (options?: UsePosIntegrat
 
             if (!response.ok) {
                 console.error('Failed to fetch last receipt:', response.statusText)
-                setLastTestingPosReceipt(null)
+                if (requestId === requestIdRef.current) {
+                    setLastTestingPosReceiptState({ organizationId, receipt: null })
+                }
                 return
             }
 
             const data: LastTestingPosReceiptData | null = await response.json()
-            setLastTestingPosReceipt(data)
+            if (requestId === requestIdRef.current) {
+                setLastTestingPosReceiptState({ organizationId, receipt: data })
+            }
         } catch (error) {
             console.error('Error fetching last receipt:', error)
-            setLastTestingPosReceipt(null)
+            if (requestId === requestIdRef.current) {
+                setLastTestingPosReceiptState({ organizationId, receipt: null })
+            }
         } finally {
-            setLoading(false)
+            if (requestId === requestIdRef.current) {
+                setLoading(false)
+            }
         }
-    }, [baseUrl, organization?.id, user?.id])
+    }, [baseUrl, organizationId, user?.id])
 
     useEffect(() => {
-        if (!areB2bAppContextsLoading && organization?.id && !skipUntilAuthenticated) {
+        if (!areB2bAppContextsLoading && organizationId && !skipUntilAuthenticated) {
             fetchLastTestingPosReceipt()
         }
-    }, [areB2bAppContextsLoading, organization?.id, skipUntilAuthenticated, fetchLastTestingPosReceipt])
+    }, [areB2bAppContextsLoading, organizationId, skipUntilAuthenticated, fetchLastTestingPosReceipt])
+
+    const hasReceiptForCurrentOrganization = lastTestingPosReceiptState.organizationId === organizationId
 
     return {
         b2bAppContext,
-        lastTestingPosReceipt,
-        loading: areB2bAppContextsLoading || loading,
+        lastTestingPosReceipt: hasReceiptForCurrentOrganization ? lastTestingPosReceiptState.receipt : null,
+        loading: areB2bAppContextsLoading || loading || !hasReceiptForCurrentOrganization,
         refetch: fetchLastTestingPosReceipt,
     }
 }

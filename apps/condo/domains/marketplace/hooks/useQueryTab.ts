@@ -5,10 +5,15 @@ import { useCallback, useState } from 'react'
 import { useDeepCompareEffect } from '@open-condo/codegen/utils/useDeepCompareEffect'
 import { useOrganization } from '@open-condo/next/organization'
 
+import { getFiltersQueryData } from '@condo/domains/common/utils/filters.utils'
+import { getFiltersFromQuery, updateQuery } from '@condo/domains/common/utils/helpers'
 import { MarketplacePageTypes, MARKETPLACE_PAGE_TYPES } from '@condo/domains/marketplace/utils/clientSchema'
 
 
 type TabUpdateHandler = (key: string) => void
+
+const FILTERS_SHARED_BETWEEN_BILLS_AND_PAYMENTS = ['createdAt', 'search']
+const TABS_WITH_SHARED_FILTERS = new Set([MARKETPLACE_PAGE_TYPES.bills, MARKETPLACE_PAGE_TYPES.payments])
 
 export function useQueryTab (tabs: MarketplacePageTypes[]): [MarketplacePageTypes, TabUpdateHandler] {
     const router = useRouter()
@@ -34,8 +39,23 @@ export function useQueryTab (tabs: MarketplacePageTypes[]): [MarketplacePageType
     }, [router.query, tabs])
 
     const handleUpdateTab = useCallback((newKey: string) => {
-        return router.push({ query: { tab: newKey } }, undefined, { shallow: true })
-    }, [router])
+        const shouldPreserveFilters = TABS_WITH_SHARED_FILTERS.has(currentTab)
+            && TABS_WITH_SHARED_FILTERS.has(newKey as MarketplacePageTypes)
+        const filters = getFiltersFromQuery(router.query)
+        const sharedFilters = shouldPreserveFilters
+            ? Object.fromEntries(
+                FILTERS_SHARED_BETWEEN_BILLS_AND_PAYMENTS
+                    .filter(key => filters[key])
+                    .map(key => [key, filters[key]])
+            )
+            : {}
+
+        return updateQuery(
+            router,
+            { newParameters: { ...getFiltersQueryData(sharedFilters), tab: newKey } },
+            { resetOldParameters: true, routerAction: 'push', shallow: true }
+        )
+    }, [currentTab, router])
 
     if (!tabs || tabs.length < 1) return null
 
