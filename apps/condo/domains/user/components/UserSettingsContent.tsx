@@ -318,7 +318,7 @@ export const UserSettingsContent: React.FC = () => {
             if (isExpiredSudoToken) {
                 clearSudoToken()
                 const res2 = await getSudoTokenAndResetUser()
-                if (res2?.errors?.length) {
+                if (res2.errors || res2?.data?.result?.status !== 'ok') {
                     throw new Error('Cannot delete profile')
                 }
             } else {
