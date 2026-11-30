@@ -37,7 +37,7 @@ const { publicRuntimeConfig: { defaultCurrencyCode } } = getConfig()
 const ROW_GUTTERS: RowProps['gutter'] = [16, 16]
 
 interface MarketplacePaymentsContentProps {
-    testingReceiptDateFilterClearedRef: React.MutableRefObject<boolean>
+    testingReceiptDateFilterClearedRef: React.MutableRefObject<string | null>
 }
 
 const MarketplacePaymentsTable: React.FC<MarketplacePaymentsContentProps> = ({ testingReceiptDateFilterClearedRef }) => {
@@ -60,7 +60,7 @@ const MarketplacePaymentsTable: React.FC<MarketplacePaymentsContentProps> = ({ t
 
 interface MarketplacePaymentsTableContentProps {
     isAlertLoading: boolean
-    testingReceiptDateFilterClearedRef: React.MutableRefObject<boolean>
+    testingReceiptDateFilterClearedRef: React.MutableRefObject<string | null>
 }
 
 const MarketplacePaymentsTableContent: React.FC<MarketplacePaymentsTableContentProps> = ({
@@ -191,11 +191,11 @@ const MarketplacePaymentsTableContent: React.FC<MarketplacePaymentsTableContentP
     const [dateRange, setDateRange] = useDateRangeSearch('createdAt')
 
     useEffect(() => {
-        if (lastTestingPosReceipt && !isLastTestingPosReceiptLoading && !testingReceiptDateFilterClearedRef.current) {
-            testingReceiptDateFilterClearedRef.current = true
+        if (lastTestingPosReceipt && !isLastTestingPosReceiptLoading && orgId && testingReceiptDateFilterClearedRef.current !== orgId) {
+            testingReceiptDateFilterClearedRef.current = orgId
             setDateRange(null)
         }
-    }, [isLastTestingPosReceiptLoading, lastTestingPosReceipt, setDateRange, testingReceiptDateFilterClearedRef])
+    }, [isLastTestingPosReceiptLoading, lastTestingPosReceipt, orgId, setDateRange, testingReceiptDateFilterClearedRef])
 
     const disabledDate = useCallback((currentDate) => {
         const minDate = dayjs().startOf('year').subtract(1, 'year')

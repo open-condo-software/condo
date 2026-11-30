@@ -41,7 +41,7 @@ export const MarketplacePageContent = () => {
 
     const router = useRouter()
     const hasInitializedFiltersRef = useRef(false)
-    const testingReceiptDateFilterClearedRef = useRef(false)
+    const testingReceiptDateFilterClearedRef = useRef<string | null>(null)
     const userOrganization = useOrganization()
     const { acquiringContext } = useAcquiringContext()
     const marketplaceIsSetup = acquiringContext && get(acquiringContext, 'invoiceStatus') === CONTEXT_FINISHED_STATUS
