@@ -41,6 +41,7 @@ export const MarketplacePageContent = () => {
 
     const router = useRouter()
     const hasInitializedFiltersRef = useRef(false)
+    const testingReceiptDateFilterClearedRef = useRef(false)
     const userOrganization = useOrganization()
     const { acquiringContext } = useAcquiringContext()
     const marketplaceIsSetup = acquiringContext && get(acquiringContext, 'invoiceStatus') === CONTEXT_FINISHED_STATUS
@@ -51,9 +52,13 @@ export const MarketplacePageContent = () => {
     const canManageMarketplace = get(role, 'canManageMarketplace', false)
 
     useEffect(() => {
-        const canReadCurrentTab = currentTab === MARKETPLACE_PAGE_TYPES.bills
+        const tabFromQuery = typeof router.query.tab === 'string'
+            ? MARKETPLACE_PAGE_TYPES[router.query.tab]
+            : null
+        const resolvedTab = tabFromQuery || currentTab
+        const canReadCurrentTab = resolvedTab === MARKETPLACE_PAGE_TYPES.bills
             ? canReadInvoices
-            : currentTab === MARKETPLACE_PAGE_TYPES.payments && canReadPayments
+            : resolvedTab === MARKETPLACE_PAGE_TYPES.payments && canReadPayments
 
         if (!router.isReady || !canReadCurrentTab || hasInitializedFiltersRef.current) return
 
@@ -98,7 +103,7 @@ export const MarketplacePageContent = () => {
             canReadPayments && {
                 label: PaymentsTab,
                 key: MARKETPLACE_PAGE_TYPES.payments,
-                children: <MarketplacePaymentsContent/>,
+                children: <MarketplacePaymentsContent testingReceiptDateFilterClearedRef={testingReceiptDateFilterClearedRef}/>,
             },
             canReadMarketItems && {
                 label: ServicesTab,

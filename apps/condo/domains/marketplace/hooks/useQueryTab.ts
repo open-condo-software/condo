@@ -13,7 +13,7 @@ import { MarketplacePageTypes, MARKETPLACE_PAGE_TYPES } from '@condo/domains/mar
 type TabUpdateHandler = (key: string) => void
 
 const FILTERS_SHARED_BETWEEN_BILLS_AND_PAYMENTS = ['createdAt', 'search']
-const TABS_WITH_SHARED_FILTERS = [MARKETPLACE_PAGE_TYPES.bills, MARKETPLACE_PAGE_TYPES.payments]
+const TABS_WITH_SHARED_FILTERS = new Set([MARKETPLACE_PAGE_TYPES.bills, MARKETPLACE_PAGE_TYPES.payments])
 
 export function useQueryTab (tabs: MarketplacePageTypes[]): [MarketplacePageTypes, TabUpdateHandler] {
     const router = useRouter()
@@ -39,8 +39,8 @@ export function useQueryTab (tabs: MarketplacePageTypes[]): [MarketplacePageType
     }, [router.query, tabs])
 
     const handleUpdateTab = useCallback((newKey: string) => {
-        const shouldPreserveFilters = TABS_WITH_SHARED_FILTERS.includes(currentTab)
-            && TABS_WITH_SHARED_FILTERS.includes(newKey as MarketplacePageTypes)
+        const shouldPreserveFilters = TABS_WITH_SHARED_FILTERS.has(currentTab)
+            && TABS_WITH_SHARED_FILTERS.has(newKey as MarketplacePageTypes)
         const filters = getFiltersFromQuery(router.query)
         const sharedFilters = shouldPreserveFilters
             ? Object.fromEntries(

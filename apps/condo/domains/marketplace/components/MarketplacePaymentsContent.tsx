@@ -36,7 +36,11 @@ const { publicRuntimeConfig: { defaultCurrencyCode } } = getConfig()
 
 const ROW_GUTTERS: RowProps['gutter'] = [16, 16]
 
-const MarketplacePaymentsTable = () => {
+interface MarketplacePaymentsContentProps {
+    testingReceiptDateFilterClearedRef: React.MutableRefObject<boolean>
+}
+
+const MarketplacePaymentsTable: React.FC<MarketplacePaymentsContentProps> = ({ testingReceiptDateFilterClearedRef }) => {
     const { PosIntegrationAlert, loading: isAlertLoading } = usePosIntegrationAlert()
 
     return (
@@ -45,7 +49,10 @@ const MarketplacePaymentsTable = () => {
             {isAlertLoading ? (
                 <Spin size='large' />
             ) : (
-                <MarketplacePaymentsTableContent isAlertLoading={isAlertLoading} />
+                <MarketplacePaymentsTableContent
+                    isAlertLoading={isAlertLoading}
+                    testingReceiptDateFilterClearedRef={testingReceiptDateFilterClearedRef}
+                />
             )}
         </Space>
     )
@@ -53,9 +60,13 @@ const MarketplacePaymentsTable = () => {
 
 interface MarketplacePaymentsTableContentProps {
     isAlertLoading: boolean
+    testingReceiptDateFilterClearedRef: React.MutableRefObject<boolean>
 }
 
-const MarketplacePaymentsTableContent: React.FC<MarketplacePaymentsTableContentProps> = ({ isAlertLoading }) => {
+const MarketplacePaymentsTableContent: React.FC<MarketplacePaymentsTableContentProps> = ({
+    isAlertLoading,
+    testingReceiptDateFilterClearedRef,
+}) => {
     const intl = useIntl()
     const { lastTestingPosReceipt, loading: isLastTestingPosReceiptLoading, refetch: refetchLastTestingPosReceipt, b2bAppContext: posIntegrationContext } = usePosIntegrationLastTestingPosReceipt({
         skipUntilAuthenticated: isAlertLoading,
@@ -178,6 +189,13 @@ const MarketplacePaymentsTableContent: React.FC<MarketplacePaymentsTableContentP
     const [search, handleSearchChange] = useSearch()
 
     const [dateRange, setDateRange] = useDateRangeSearch('createdAt')
+
+    useEffect(() => {
+        if (lastTestingPosReceipt && !isLastTestingPosReceiptLoading && !testingReceiptDateFilterClearedRef.current) {
+            testingReceiptDateFilterClearedRef.current = true
+            setDateRange(null)
+        }
+    }, [isLastTestingPosReceiptLoading, lastTestingPosReceipt, setDateRange, testingReceiptDateFilterClearedRef])
 
     const disabledDate = useCallback((currentDate) => {
         const minDate = dayjs().startOf('year').subtract(1, 'year')
@@ -314,7 +332,7 @@ const MarketplacePaymentsTableContent: React.FC<MarketplacePaymentsTableContentP
     )
 }
 
-export const MarketplacePaymentsContent = () => {
+export const MarketplacePaymentsContent: React.FC<MarketplacePaymentsContentProps> = ({ testingReceiptDateFilterClearedRef }) => {
     const intl = useIntl()
     const EmptyListLabel = intl.formatMessage({ id: 'pages.condo.marketplace.payments.empty.text' })
     const EmptyListTitle = intl.formatMessage({ id: 'pages.condo.marketplace.payments.empty.title' })
@@ -347,5 +365,5 @@ export const MarketplacePaymentsContent = () => {
         )
     }
 
-    return <MarketplacePaymentsTable />
+    return <MarketplacePaymentsTable testingReceiptDateFilterClearedRef={testingReceiptDateFilterClearedRef} />
 }
