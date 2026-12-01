@@ -51758,6 +51758,34 @@ export type Mutation = {
    *   "type": "CANNOT_RESET_ADMIN_USER",
    *   "message": "You cannot reset admin user"
    * }`
+   *
+   * `{
+   *   "code": "BAD_USER_INPUT",
+   *   "type": "INVALID_TOKEN",
+   *   "message": "Invalid token",
+   *   "messageForUser": "Invalid token"
+   * }`
+   *
+   * `{
+   *   "code": "BAD_USER_INPUT",
+   *   "type": "UNSUPPORTED_TOKEN",
+   *   "message": "Unsupported token",
+   *   "messageForUser": "Invalid token"
+   * }`
+   *
+   * `{
+   *   "code": "BAD_USER_INPUT",
+   *   "type": "TOKEN_NOT_FOUND",
+   *   "message": "Unable to find non-expired UserSudoToken by specified token",
+   *   "messageForUser": "Invalid token"
+   * }`
+   *
+   * `{
+   *   "code": "BAD_USER_INPUT",
+   *   "type": "OPERATION_FAILED",
+   *   "message": "The operation failed",
+   *   "messageForUser": "Operation failed"
+   * }`
    */
   resetUser?: Maybe<ResetUserOutput>;
   /**
