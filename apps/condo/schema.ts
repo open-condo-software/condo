@@ -51763,28 +51763,28 @@ export type Mutation = {
    *   "code": "BAD_USER_INPUT",
    *   "type": "INVALID_TOKEN",
    *   "message": "Invalid token",
-   *   "messageForUser": "Invalid token"
+   *   "messageForUser": "Try again"
    * }`
    *
    * `{
    *   "code": "BAD_USER_INPUT",
    *   "type": "UNSUPPORTED_TOKEN",
    *   "message": "Unsupported token",
-   *   "messageForUser": "Invalid token"
+   *   "messageForUser": "Try again"
    * }`
    *
    * `{
    *   "code": "BAD_USER_INPUT",
    *   "type": "TOKEN_NOT_FOUND",
    *   "message": "Unable to find non-expired UserSudoToken by specified token",
-   *   "messageForUser": "Invalid token"
+   *   "messageForUser": "Try again"
    * }`
    *
    * `{
    *   "code": "BAD_USER_INPUT",
    *   "type": "OPERATION_FAILED",
    *   "message": "The operation failed",
-   *   "messageForUser": "Operation failed"
+   *   "messageForUser": "Try again in a couple of minutes"
    * }`
    */
   resetUser?: Maybe<ResetUserOutput>;

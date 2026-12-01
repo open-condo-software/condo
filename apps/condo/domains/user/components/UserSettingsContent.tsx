@@ -1,6 +1,6 @@
 import { useUpdateUserMutation, useChangeTwoFactorAuthenticationMutation, useResetUserMutation } from '@app/condo/gql'
 import { UserHelpRequestTypeType } from '@app/condo/schema'
-import { Col, Row, Switch } from 'antd'
+import { Col, notification, Row, Switch } from 'antd'
 import { Gutter } from 'antd/es/grid/row'
 import { SwitchChangeEventHandler } from 'antd/lib/switch'
 import debounce from 'lodash/debounce'
@@ -72,6 +72,7 @@ export const UserSettingsContent: React.FC = () => {
     const DeleteProfileConfirmMessage = intl.formatMessage({ id: 'pages.condo.profile.deleteProfile.confirm.message' })
     const YesMessage = intl.formatMessage({ id: 'Yes' })
     const NoMessage = intl.formatMessage({ id: 'No' })
+    const ServerErrorMessage = intl.formatMessage({ id: 'global.errors.serverError.title' })
 
     const RuTitle = intl.formatMessage({ id: 'language.russian.withFlag' })
     const EnTitle = intl.formatMessage({ id: 'language.english-us.withFlag' })
@@ -172,7 +173,8 @@ export const UserSettingsContent: React.FC = () => {
     })
     const [resetUserMutation] = useResetUserMutation({
         onError: (error) => {
-            const isExpiredToken = error?.graphQLErrors?.some((gqlError) => gqlError.extensions?.type === 'TOKEN_NOT_FOUND')
+            const isExpiredToken = error?.graphQLErrors?.some((gqlError) =>
+                ['INVALID_TOKEN', 'UNSUPPORTED_TOKEN', 'TOKEN_NOT_FOUND'].includes(gqlError.extensions?.type))
             if (isExpiredToken) {
                 // NOTE: Case with a getting a new sudo token.
                 // This is processed in "action handler"
@@ -310,20 +312,18 @@ export const UserSettingsContent: React.FC = () => {
             return res
         }
 
-        const res = await getSudoTokenAndResetUser()
+        const resetFailed = (res) => res.errors || res?.data?.result?.status !== 'ok'
 
-        if (res.errors || res?.data?.result?.status !== 'ok') {
+        let res = await getSudoTokenAndResetUser()
+        if (resetFailed(res)) {
             // @ts-ignore
-            const isExpiredSudoToken = res?.errors?.graphQLErrors?.some((gqlError) => gqlError?.extensions?.type === 'TOKEN_NOT_FOUND')
-            if (isExpiredSudoToken) {
-                clearSudoToken()
-                const res2 = await getSudoTokenAndResetUser()
-                if (res2.errors || res2?.data?.result?.status !== 'ok') {
-                    throw new Error('Cannot delete profile')
-                }
-            } else {
-                throw new Error('Cannot delete profile')
-            }
+            const isExpiredSudoToken = res?.errors?.graphQLErrors?.some((gqlError) =>
+                ['INVALID_TOKEN', 'UNSUPPORTED_TOKEN', 'TOKEN_NOT_FOUND'].includes(gqlError?.extensions?.type))
+            if (!isExpiredSudoToken) throw new Error('Cannot delete profile')
+            // Drop the consumed/expired token and retry once with a fresh one
+            clearSudoToken()
+            res = await getSudoTokenAndResetUser()
+            if (resetFailed(res)) throw new Error('Cannot delete profile')
         }
 
         sendSignOutToBroadcast()
@@ -351,11 +351,12 @@ export const UserSettingsContent: React.FC = () => {
             await deleteProfile()
             setDeleteProfileConfirmModalShown(false)
         } catch (e) {
-            console.error('Failed to delete profile')
+            console.error('Failed to delete profile', e)
+            notification.error({ message: ServerErrorMessage })
         } finally {
             setIsDeletingProfile(false)
         }
-    }, [deleteProfile])
+    }, [deleteProfile, ServerErrorMessage])
 
     const handleGlobalHintsChange: SwitchChangeEventHandler = useCallback(async (checked) => {
         setShowGlobalHints(checked)

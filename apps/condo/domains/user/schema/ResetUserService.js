@@ -86,6 +86,29 @@ const ERRORS = {
     },
 }
 
+// A user can only reset themselves with a valid non-expired UserSudoToken owned by them
+const _validateSudoToken = async (userId, token, context) => {
+    const { error: tokenError, tokenType } = detectTokenTypeSafely(token)
+    if (tokenError) {
+        throw new GQLError({ ...ERRORS.INVALID_TOKEN, data: { error: tokenError } }, context)
+    }
+
+    if (tokenType !== TOKEN_TYPES.SUDO) {
+        throw new GQLError(ERRORS.UNSUPPORTED_TOKEN, context)
+    }
+
+    const sudoToken = await getByCondition('UserSudoToken', {
+        token,
+        expiresAt_gte: new Date().toISOString(),
+        remainingUses_gt: 0,
+        deletedAt: null,
+    })
+
+    if (!sudoToken) throw new GQLError(ERRORS.TOKEN_NOT_FOUND, context)
+    if (sudoToken.user !== userId) throw new GQLError(ERRORS.OPERATION_FAILED, context)
+    return sudoToken
+}
+
 const ResetUserService = new GQLCustomSchema('ResetUserService', {
     types: [
         {
@@ -124,29 +147,8 @@ const ResetUserService = new GQLCustomSchema('ResetUserService', {
                     throw new GQLError(ERRORS.CANNOT_RESET_ADMIN_USER, context)
                 }
 
-                let sudoToken = null
-
-                // A user can only reset themselves with a sudo token
-                if (user.id === context?.authedItem?.id) {
-                    const { error: tokenError, tokenType } = detectTokenTypeSafely(token)
-                    if (tokenError) {
-                        throw new GQLError({ ...ERRORS.INVALID_TOKEN, data: { error: tokenError } }, context)
-                    }
-
-                    if (tokenType !== TOKEN_TYPES.SUDO) {
-                        throw new GQLError(ERRORS.UNSUPPORTED_TOKEN, context)
-                    }
-
-                    sudoToken = await getByCondition('UserSudoToken', {
-                        token,
-                        expiresAt_gte: new Date().toISOString(),
-                        remainingUses_gt: 0,
-                        deletedAt: null,
-                    })
-
-                    if (!sudoToken) throw new GQLError(ERRORS.TOKEN_NOT_FOUND, context)
-                    if (sudoToken.user !== user.id) throw new GQLError(ERRORS.OPERATION_FAILED, context)
-                }
+                const isSelfReset = user.id === context?.authedItem?.id
+                const sudoToken = isSelfReset ? await _validateSudoToken(user.id, token, context) : null
 
                 // Irreversible credential wipe goes last: on failure anywhere above the user keeps credentials and can retry
                 const employees = await find('OrganizationEmployee', { user: { id: user.id }, deletedAt: null })
