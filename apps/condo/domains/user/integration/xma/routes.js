@@ -92,13 +92,18 @@ class XmaRoutes {
                 xmaAuthData: req.query.xmaAuthData,
                 botId: getBotId(req),
             })
-            if (identity) {
-                if (isAuthorized(req) && (!isUserWithRightType(req, userType) || isSuperUser(req) || identity.user.id !== req.user.id)) {
-                    return await this._logoutAndRedirectToAuth(req, res, userType)
-                }
-                return res.redirect(callbackUrl)
+            let reason
+            if (!isAuthorized(req)) {
+                if (!identity) reason = 'no_session'
+            } else if (!isUserWithRightType(req, userType)) {
+                reason = 'wrong_user_type'
+            } else if (isSuperUser(req)) {
+                reason = 'privileged_session'
+            } else if (identity && identity.user.id !== req.user.id) {
+                reason = 'identity_mismatch'
             }
-            if (!isAuthorized(req) || !isUserWithRightType(req, userType) || isSuperUser(req)) {
+            if (reason) {
+                logger.debug({ msg: 'XMA phone sign-in required', data: { reason } })
                 return await this._logoutAndRedirectToAuth(req, res, userType)
             }
             return res.redirect(callbackUrl)
