@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
+import { SUBSCRIPTION_RENEWAL_INVOICE_LEAD_DAYS } from '@condo/domains/subscription/constants'
 import { isCoveredBy } from '@condo/domains/subscription/utils/subscriptionCatalog'
 import { getAmount, getDiscount } from '@condo/domains/subscription/utils/subscriptionPricing'
 
@@ -67,14 +68,17 @@ export const useSubscriptionSelection = ({
     /**
      * Downgrades from a paid plan are not offered: a lower plan can be opened to compare, but it never
      * produces an action bar. Anything above the paid plan can be bought, as long as it has a price for
-     * the selected period. Without a paid plan (a trial, running or over) every plan is for sale, the tried
+     * the selected period. The paid plan itself can be renewed in its last days, same as the auto-issued invoice. Without a paid plan (a trial, running or over) every plan is for sale, the tried
      * one included.
      */
     const isPlanPurchasable = useMemo(() => {
         if (!selectedPlanCard?.price) return false
         if (pendingPlanIds.has(selectedPlanCard.planInfo.plan.id)) return false
         if (!paidPlanId) return true
-        if (selectedPlanCard.planInfo.plan.id === paidPlanId) return false
+        if (selectedPlanCard.planInfo.plan.id === paidPlanId) {
+            const renewalOpensAt = new Date(selectedPlanCard.paidUntil).getTime() - SUBSCRIPTION_RENEWAL_INVOICE_LEAD_DAYS * 24 * 60 * 60 * 1000
+            return Date.now() >= renewalOpensAt
+        }
 
         return (selectedPlanCard.planInfo.plan.priority ?? 0) > (paidPriority ?? 0)
     }, [selectedPlanCard, paidPlanId, paidPriority, pendingPlanIds])
