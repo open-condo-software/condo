@@ -56,7 +56,10 @@ class SessionTrackMiddleware {
         // NOTE 2: calling session.save after is not required.
         // Because we modify session, and express-session will update / set new cookie later in request chain (on req.sendHeaders)
         req.session.regenerate((err) => {
-            if (err) return next(err)
+            if (err) {
+                logger.error({ msg: 'regenerating session error', err })
+                return next(err)
+            }
 
             for (const [key, value] of Object.entries(existingSessionData)) {
                 if (!req.session.hasOwnProperty(key)) {
@@ -64,7 +67,13 @@ class SessionTrackMiddleware {
                 }
             }
 
-            return next()
+            req.session.save((err) => {
+                if (err) {
+                    logger.error({ msg: 'saving session error', err })
+                }
+                return next(err)
+            })
+
         })
     }
 
