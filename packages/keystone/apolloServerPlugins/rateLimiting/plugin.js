@@ -16,7 +16,7 @@ const {
     ERROR_TYPE,
 } = require('./constants')
 const { extractWhereComplexityFactor, extractRelationsComplexityFactor } = require('./query.utils')
-const { addComplexity, buildQuotaKey, extractQuotaKeyFromRequest, resolveAllowedQuota } = require('./request.utils')
+const { addComplexity, buildQuotaKey, extractQuotaKeyFromRequest, getQuotaLimit } = require('./request.utils')
 const { extractPossibleArgsFromSchemaQueries, extractKeystoneListsData } = require('./schema.utils')
 
 const { extractQueriesAndMutationsFromRequest } = require('../utils/requests')
@@ -194,7 +194,7 @@ class ApolloRateLimitingPlugin {
                 })
 
                 const { isAuthed, key, identifier } = extractQuotaKeyFromRequest(requestContext)
-                const allowedQuota = resolveAllowedQuota({
+                const allowedQuota = getQuotaLimit({
                     isAuthed,
                     identifier,
                     authedQuota: this.#authedQuota,

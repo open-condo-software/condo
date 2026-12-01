@@ -13,39 +13,6 @@ const SECRET_HEADERS = new Set([
     'set-cookie',
 ])
 
-const X_TARGET_OPTIONS_VAR_NAME = 'X_TARGET_OPTIONS'
-
-function getHeaderValue (headers, name) {
-    const value = headers[name]
-    if (Array.isArray(value)) {
-        return value.find(Boolean) || null
-    }
-    if (typeof value === 'string' && value.length > 0) {
-        return value
-    }
-    return null
-}
-
-function sanitizeHeaders (headers) {
-    const result = {}
-    for (const [name, value] of Object.entries(headers || {})) {
-        if (SECRET_HEADERS.has(name.toLowerCase())) {
-            continue
-        }
-        result[name] = value
-    }
-    return result
-}
-
-function getRequestTarget (headers) {
-    const allowedTargets = (conf[X_TARGET_OPTIONS_VAR_NAME] || '').split(',').filter(Boolean)
-    const xTargetHeader = getHeaderValue(headers, 'x-target')
-    if (!xTargetHeader) {
-        return null
-    }
-    return allowedTargets.includes(xTargetHeader) ? xTargetHeader : null
-}
-
 class WhoAmIMiddleware {
     endpoint = '/api/whoami'
 
@@ -62,10 +29,18 @@ class WhoAmIMiddleware {
 
         app.get(this.endpoint, async function (req, res) {
             const userId = get(req, 'user.id', null)
-            const headers = sanitizeHeaders(req.headers)
+            const headers = {}
+            for (const [name, value] of Object.entries(req.headers || {})) {
+                if (!SECRET_HEADERS.has(name.toLowerCase())) {
+                    headers[name] = value
+                }
+            }
+
+            const allowedTargets = (conf.X_TARGET_OPTIONS || '').split(',').filter(Boolean)
+            const xTarget = req.headers['x-target']
             const complexity = await getComplexityRateLimits({ userId, ip: req.ip })
 
-            const data = {
+            res.json({
                 ip: req.ip,
                 userId,
                 headers,
@@ -74,15 +49,13 @@ class WhoAmIMiddleware {
                 },
                 requestId: req.id || null,
                 startRequestId: req.startId || null,
-                target: getRequestTarget(req.headers),
+                target: typeof xTarget === 'string' && allowedTargets.includes(xTarget) ? xTarget : null,
                 time: new Date().toISOString(),
                 build: conf.WERF_COMMIT_HASH || 'local',
                 host: req.hostname || null,
                 protocol: req.protocol || null,
                 originalIp: req.originalIp || null,
-            }
-
-            res.json(data)
+            })
         })
 
         return app
