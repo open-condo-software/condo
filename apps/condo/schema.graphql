@@ -16423,7 +16423,7 @@ type BillingReceipt {
   """
   services: [BillingReceiptServiceField!]
 
-  """ Service charges grouped by configured category, with localized category names 
+  """ Service charges grouped by configured category, with localized category names
   """
   servicesDistribution: [BillingReceiptServiceDistribution!]
 
