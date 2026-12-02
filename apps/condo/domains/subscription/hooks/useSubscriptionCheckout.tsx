@@ -85,7 +85,7 @@ export const useSubscriptionCheckout = ({
         const priceIds = upsellPriceIds.length > 0 ? upsellPriceIds : cartPriceIds
         if (priceIds.length === 0) return
 
-        const { result } = await registerSubscriptionBundle({
+        const result = await registerSubscriptionBundle({
             priceIds,
             isTrial: false,
             planName: selectedPlanCard?.planInfo?.plan?.name ?? '',
@@ -97,7 +97,7 @@ export const useSubscriptionCheckout = ({
         setUpsellPlanId(null)
         await refetchSubscriptions()
 
-        return { invoice: result.invoice }
+        return result
     }, [upsellPriceIds, cartPriceIds, registerSubscriptionBundle, selectedPlanCard, isPlanInCart, clearSelection, refetchSubscriptions])
 
     const [requestSubscriptionInvoice] = useRequestSubscriptionInvoiceMutation()

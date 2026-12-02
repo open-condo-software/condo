@@ -99,7 +99,7 @@ export const useFeatureSubscription = (feature: AvailableFeatureType, b2bAppId?:
             priceAmount: featurePlanFirstPrice.price != null ? Number(featurePlanFirstPrice.price) : null,
             period: featurePlanFirstPrice.period ?? null,
         })
-        await registerSubscriptionContext({
+        return await registerSubscriptionContext({
             priceId: featurePlanFirstPrice.id,
             isTrial: false,
             planName: featurePlanInfo?.plan?.name || '',

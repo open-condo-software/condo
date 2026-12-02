@@ -6380,6 +6380,24 @@ export const RegisterSubscriptionContextsDocument = gql`
     }
     invoice {
       id
+      number
+      type
+      toPay
+      rows {
+        name
+        toPay
+        count
+        isMin
+        currencyCode
+        measure
+      }
+      status
+      paymentType
+      publishedAt
+      paidAt
+      canceledAt
+      createdAt
+      currencyCode
     }
   }
 }
