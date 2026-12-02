@@ -7,6 +7,7 @@ const conf = require('@open-condo/config')
 const { fetch } = require('@open-condo/keystone/fetch')
 const { getSchemaCtx } = require('@open-condo/keystone/schema')
 
+const { getAppClients } = require('./appClients')
 const {
     createHttpResponseError,
     parseAndValidateFileMetaSignature,
@@ -16,11 +17,8 @@ const {
 } = require('./utils')
 
 
-function getClientSecret (fileClientId) {
-    const raw = conf['FILE_UPLOAD_CONFIG']
-    if (!raw) throw new Error('FILE_UPLOAD_CONFIG is not set')
-    const cfg = typeof raw === 'string' ? JSON.parse(raw) : raw
-    const secret = cfg?.clients?.[fileClientId]?.secret
+async function getClientSecret (fileClientId) {
+    const secret = (await getAppClients())?.[fileClientId]?.secret
     if (!secret) throw new Error(`Unknown fileClientId "${fileClientId}"`)
     return secret
 }
@@ -39,8 +37,8 @@ function getServerUrl () {
  * @param {string} fileClientId
  * @returns {object} verified payload
  */
-function verifyPublicSignature (signature, fileClientId) {
-    const secret = getClientSecret(fileClientId)
+async function verifyPublicSignature (signature, fileClientId) {
+    const secret = await getClientSecret(fileClientId)
     const payload = jwt.verify(signature, secret, { algorithms: ['HS256'] })
     const { success } = parseAndValidateFileMetaSignature(payload)
     if (!success) throw new Error('Invalid file meta signature payload')
@@ -54,8 +52,8 @@ function verifyPublicSignature (signature, fileClientId) {
  * @param {string} fileClientId
  * @returns {object} decoded payload
  */
-function verifyUploadSignature (signature, fileClientId) {
-    const secret = getClientSecret(fileClientId)
+async function verifyUploadSignature (signature, fileClientId) {
+    const secret = await getClientSecret(fileClientId)
     const decoded = jwt.verify(signature, secret, { algorithms: ['HS256'] })
     const { success } = validateFileUploadSignature(decoded)
     if (!success) throw new Error('Invalid upload signature payload')
@@ -108,12 +106,8 @@ async function uploadFilesFromServer ({
     }
 
     if (skipAccessControl) {
-        const raw = conf['FILE_UPLOAD_CONFIG']
-        if (!raw) throw new Error('FILE_UPLOAD_CONFIG is not set')
-        const cfg = typeof raw === 'string' ? JSON.parse(raw) : raw
-        const appClients = cfg?.clients
-
         const { keystone } = await getSchemaCtx('FileRecord')
+        const appClients = await getAppClients({ keystone })
 
         const normalizedFiles = files.map((file) => {
             let createReadStream
@@ -221,12 +215,8 @@ async function attachFileFromServer ({
     }
 
     if (skipAccessControl) {
-        const raw = conf['FILE_UPLOAD_CONFIG']
-        if (!raw) throw new Error('FILE_UPLOAD_CONFIG is not set')
-        const cfg = typeof raw === 'string' ? JSON.parse(raw) : raw
-        const appClients = cfg?.clients
-
         const { keystone } = await getSchemaCtx('FileRecord')
+        const appClients = await getAppClients({ keystone })
 
         return processFileAttach({ keystone, appClients, payload, userId })
     }

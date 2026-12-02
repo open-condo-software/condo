@@ -874,7 +874,7 @@ const FileMiddlewareTests = (testFile, UserSchema, createTestUser, createOrganiz
                 expect(file.attached).toBeUndefined()
                 expect(file.publicSignature).toBeUndefined()
 
-                const payload = verifyUploadSignature(file.signature, fileClientId)
+                const payload = await verifyUploadSignature(file.signature, fileClientId)
                 expect(validateFileUploadSignature(payload).success).toBeTruthy()
                 expect(payload).toEqual(expect.objectContaining({
                     id: file.id,
@@ -1186,7 +1186,7 @@ const FileMiddlewareTests = (testFile, UserSchema, createTestUser, createOrganiz
                 })
 
                 expect(attached).toHaveProperty('signature')
-                const publicPayload = verifyPublicSignature(attached.signature, fileClientId)
+                const publicPayload = await verifyPublicSignature(attached.signature, fileClientId)
                 expect(parseAndValidateFileMetaSignature(publicPayload).success).toBeTruthy()
 
                 const fileRecord = await FileRecord.getOne(admin, { id: uploaded.id })
@@ -1263,7 +1263,7 @@ const FileMiddlewareTests = (testFile, UserSchema, createTestUser, createOrganiz
                     publicSignature: expect.any(String),
                 }))
 
-                const attachedPayload = verifyPublicSignature(file.publicSignature, fileClientId)
+                const attachedPayload = await verifyPublicSignature(file.publicSignature, fileClientId)
                 expect(parseAndValidateFileMetaSignature(attachedPayload).success).toBeTruthy()
 
                 const fileRecord = await FileRecord.getOne(admin, { id: file.id })

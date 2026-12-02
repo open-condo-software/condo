@@ -47,6 +47,19 @@ If `quota` is omitted entirely, it defaults to:
 { "default": 100, "whitelist": [], "overrides": {} }
 ```
 
+### `FILE_UPLOAD_CLIENTS_SOURCE`
+
+File clients are always read from the environment first. The database is applied only after that, and only when this flag is `database`. Quota always stays in `FILE_UPLOAD_CONFIG`.
+
+| Value | Behavior |
+|-------|----------|
+| unset / `env` | Clients come only from `FILE_UPLOAD_CONFIG.clients`. The database is not queried. Missing config disables v2 upload middleware. |
+| `database` | Start from env `clients` (empty map if env JSON is absent). Then overlay enabled `FileUploadClient` rows. Same `clientId` replaces `secret` and `name`. Disabled or soft-deleted rows are skipped, so the env client remains. Middleware stays enabled even without `FILE_UPLOAD_CONFIG`. |
+
+Any other value throws on resolve. In `database` mode the merged map is stored in key-value storage for 60 seconds under a single key, so every pod reads the same clients. Creating or updating a `FileUploadClient` deletes that key. The key-value commands are single-key (`GET`, `SET`, `DEL`) so they stay valid on a Redis Cluster. A multi-key command would need a shared hash tag.
+
+Manage rows in Keystone Admin (`FileUploadClient`): `clientId`, optional `name`, `secret` (plain text HS256 secret), `isEnabled`.
+
 ---
 
 ## Uploading files
