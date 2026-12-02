@@ -35,6 +35,8 @@ interface ActivatePlanParams extends Omit<ActivateBundleParams, 'priceIds'> {
     priceId: string
 }
 
+export type RegisterSubscriptionBundleReturnType = Promise<{ isSuccessfully: boolean, result: RegisterSubscriptionContextsMutationResult['data']['result'] | null }>
+
 export const useActivateSubscriptions = () => {
     const intl = useIntl()
     const { organization, employee, selectEmployee } = useOrganization()
@@ -115,7 +117,7 @@ export const useActivateSubscriptions = () => {
         returnUrl,
         includesServicePlan = true,
         notify = true,
-    }: ActivateBundleParams): Promise<{ isSuccessfully: boolean, result: RegisterSubscriptionContextsMutationResult['data']['result'] | null }> => {
+    }: ActivateBundleParams): RegisterSubscriptionBundleReturnType => {
         if (!organization || priceIds.length === 0 || isSubmittingRef.current) return { isSuccessfully: false, result: null }
 
         isSubmittingRef.current = true

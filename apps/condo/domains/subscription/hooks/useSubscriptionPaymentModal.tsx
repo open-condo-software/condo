@@ -1,6 +1,6 @@
-import { Invoice } from '@app/condo/schema'
 import { QRCodeCanvas } from '@rc-component/qrcode'
 import { Row, Col, RowProps } from 'antd'
+import dayjs from 'dayjs'
 import getConfig from 'next/config'
 import React, { useCallback, useMemo, useState } from 'react'
 
@@ -12,7 +12,9 @@ import { Button, Card, Checkbox, Modal, Typography, Space, Alert } from '@open-c
 import { useLayoutContext } from '@condo/domains/common/components/LayoutContext'
 import { UI_HIDE_PAID_FEATURES } from '@condo/domains/common/constants/featureflags'
 
-import { generatePDF } from '../utils/clientSchema/pdf'
+import { createInvoiceDocDefinition, generatePDF } from '../utils/clientSchema/pdf'
+
+import type { RegisterSubscriptionBundleReturnType } from './useActivateSubscriptions'
 
 
 const { publicRuntimeConfig: { subscriptionPaymentRequisites, closingDocsRequisites } } = getConfig()
@@ -38,7 +40,7 @@ const CLOSING_DOCS_REQUISITES = (closingDocsRequisites ? JSON.parse(closingDocsR
 export type PaymentType = 'card' | 'invoice'
 
 interface UseSubscriptionPaymentModalProps {
-    registerSubscriptionContext: (params: { paymentType: PaymentType }) => Promise<{ invoice: Partial<Invoice> }> | { invoice: Partial<Invoice> }
+    registerSubscriptionContext: (params: { paymentType: PaymentType }) => RegisterSubscriptionBundleReturnType
     activateLoading: boolean
 }
 
@@ -57,7 +59,7 @@ const CUSTOM_CHECKBOXES_MOBILE_WRAPPER_GUTTER: RowProps['gutter'] = [0, 16]
 const CARD_EMOJI = '💳'
 const INVOICE_EMOJI = '📃'
 
-const RequisiteLine: React.FC<any> = ({ label, value, bold }) => {
+const RequisiteLine: React.FC<{ label: React.ReactNode, value: string, bold?: boolean }> = ({ label, value, bold }) => {
     return (
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
             <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, width: '100%' }}>
@@ -109,8 +111,8 @@ export const useSubscriptionPaymentModal = ({
     const BicLabelMessage = intl.formatMessage({ id: 'subscription.invoiceModal.bic' })
     const PersonalAccountLabelMessage = intl.formatMessage({ id: 'subscription.invoiceModal.personalAccount' })
     const CorrespondentAccountLabelMessage = intl.formatMessage({ id: 'subscription.invoiceModal.correspondentAccount' })
-    const InnLabelMessage = intl.formatMessage({ id: 'subscription.invoiceModal.inn' })
-    const KppLabelMessage = intl.formatMessage({ id: 'subscription.invoiceModal.kpp' })
+    const InnLabelMessage = intl.formatMessage({ id: 'subscription.invoiceModal.tin' })
+    const IecLabelMessage = intl.formatMessage({ id: 'subscription.invoiceModal.iec' })
     const RecipientLabelMessage = intl.formatMessage({ id: 'subscription.invoiceModal.recipient' })
     const CopyRequisitesMessage = intl.formatMessage({ id: 'subscription.invoiceModal.copyRequisites' })
     const QrDescriptionMessage = intl.formatMessage({ id: 'subscription.invoiceModal.qrDescription' })
@@ -124,10 +126,10 @@ export const useSubscriptionPaymentModal = ({
     const { breakpoints } = useLayoutContext()
 
     const [isOpenInvoiceModal, setIsOpenInvoiceModal] = useState<boolean>(false)
-    const [invoice, setInvoice] = useState<Partial<Invoice> | null>(null)
+    const [invoice, setInvoice] = useState<Awaited<RegisterSubscriptionBundleReturnType>['result']['invoice'] | null>(null)
     const InvoiceModalTitleMessage = intl.formatMessage(
         { id: 'subscription.invoiceModal.title' },
-        { number: invoice?.number || '', date: invoice?.createdAt || '' },
+        { number: invoice?.number || '', date: invoice?.publishedAt ? dayjs(invoice?.publishedAt).add(5, 'days').format('DD.MM.YYYY') : '' },
     )
     const [open, setOpen] = useState<boolean>(false)
     const [selectedMethod, setSelectedMethod] = useState<PaymentType>('card')
@@ -157,10 +159,16 @@ export const useSubscriptionPaymentModal = ({
     }, [registerSubscriptionContext, closeModal])
 
     const handleIssueInvoice = useCallback(async () => {
-        const { invoice } = await registerSubscriptionContext({ paymentType: 'invoice' })
-        closeModal()
-        setIsOpenInvoiceModal(true)
-        setInvoice(invoice)
+        const { isSuccessfully, result } = await registerSubscriptionContext({ paymentType: 'invoice' })
+        const invoice = result?.invoice || null
+        console.log('handleIssueInvoice::', {
+            result, invoice,
+        })
+        if (isSuccessfully && invoice) {
+            setIsOpenInvoiceModal(true)
+            setInvoice(invoice)
+            closeModal()
+        }
     }, [registerSubscriptionContext, closeModal, setIsOpenInvoiceModal])
 
     const PaymentModal = useMemo(() => {
@@ -406,8 +414,24 @@ export const useSubscriptionPaymentModal = ({
                     <Button
                         key='printPdf'
                         type='primary'
-                        onClick={() => {
-                            const pdfDoc = generatePDF()
+                        onClick={async () => {
+                            const docDefinition = createInvoiceDocDefinition({
+                                number: invoice?.number,
+                                publishedAt: invoice?.publishedAt || invoice?.createdAt,
+                                toPay: invoice?.toPay,
+                                currencyCode: invoice?.currencyCode,
+                                rows: invoice?.rows?.map(row => ({
+                                    name: row.name,
+                                    count: row.count,
+                                    measure: row.measure,
+                                    toPay: row.toPay,
+                                })),
+                                supplierName: SUBSCRIPTION_PAYMENT_REQUISITES.name,
+                                supplierDetails: `ИНН ${SUBSCRIPTION_PAYMENT_REQUISITES.tin}, КПП ${SUBSCRIPTION_PAYMENT_REQUISITES.iec}`,
+                                requisites: SUBSCRIPTION_PAYMENT_REQUISITES,
+                                intl,
+                            })
+                            const pdfDoc = await generatePDF(docDefinition)
                             pdfDoc.download(`invoice-${Date.now()}.pdf`)
                         }}
                     >
@@ -446,13 +470,30 @@ export const useSubscriptionPaymentModal = ({
                                                             <RequisiteLine label={InnLabelMessage} value={SUBSCRIPTION_PAYMENT_REQUISITES.tin} />
                                                         </Col>
                                                         <Col span={24}>
-                                                            <RequisiteLine label={KppLabelMessage} value={SUBSCRIPTION_PAYMENT_REQUISITES.iec} />
+                                                            <RequisiteLine label={IecLabelMessage} value={SUBSCRIPTION_PAYMENT_REQUISITES.iec} />
                                                         </Col>
                                                         <Col span={24}>
                                                             <RequisiteLine label={PersonalAccountLabelMessage} value={SUBSCRIPTION_PAYMENT_REQUISITES.personalAccount} />
                                                         </Col>
                                                         <Col span={24}>
                                                             <RequisiteLine label={RecipientLabelMessage} value={SUBSCRIPTION_PAYMENT_REQUISITES.name} />
+                                                        </Col>
+                                                        <Col span={24}>
+                                                            <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, width: '100%' }}>
+                                                                <div style={{ display: 'inline-flex', textWrap: 'nowrap', flexShrink: 0 }}>
+                                                                    <Typography.Title level={3}>
+                                                                        {intl.formatMessage({ id: 'subscription.invoicePdf.amountToPay' })}
+                                                                    </Typography.Title>
+                                                                </div>
+                                                                <div style={{ flex: 1, borderBottom: '1px solid #E1E5ED', minWidth: 20 }}></div>
+                                                                <div style={{ display: 'inline-flex', textAlign: 'end' }}>
+                                                                    <Typography.Title level={3}>
+                                                                        {intl.formatNumberToParts(parseFloat(invoice?.toPay), { style: 'currency', currency: invoice?.currencyCode }).map((part, index) => {
+                                                                            return ['fraction', 'decimal'].includes(part.type) ? part.value : part.value
+                                                                        })}
+                                                                    </Typography.Title>
+                                                                </div>
+                                                            </div>
                                                         </Col>
                                                     </Row>
                                                 </Col>
@@ -540,13 +581,15 @@ export const useSubscriptionPaymentModal = ({
         CorrespondentAccountLabelMessage,
         PersonalAccountLabelMessage,
         InnLabelMessage,
-        KppLabelMessage,
+        IecLabelMessage,
         RecipientLabelMessage,
         CopyRequisitesMessage,
         QrDescriptionMessage,
         ClosingDocsTitleMessage,
         ClosingDocsDescriptionMessage,
         ClosingDocsInstructionMessage,
+        getQRCodeValue,
+        intl,
     ])
 
     return {
