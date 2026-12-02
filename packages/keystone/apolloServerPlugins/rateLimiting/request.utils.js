@@ -1,16 +1,43 @@
-const { PLUGIN_KEY_PREFIX } = require('./constants')
+const {
+    DEFAULT_AUTHED_QUOTA,
+    DEFAULT_NON_AUTHED_QUOTA,
+    PLUGIN_KEY_PREFIX,
+} = require('./constants')
 
 function buildQuotaKey (identityPrefix, identity) {
     return [PLUGIN_KEY_PREFIX, identityPrefix, identity].join(':')
 }
 
+function getQuotaKey ({ isAuthed, userId, ip }) {
+    const identity = isAuthed ? 'user' : 'ip'
+    const identifier = isAuthed ? userId : ip
+
+    return {
+        isAuthed,
+        identity,
+        identifier,
+        key: buildQuotaKey(identity, identifier),
+    }
+}
+
+function getQuotaLimit ({ isAuthed, identifier, authedQuota, nonAuthedQuota, customQuotas = {} }) {
+    if (customQuotas.hasOwnProperty(identifier)) {
+        return customQuotas[identifier]
+    }
+
+    return isAuthed
+        ? (authedQuota || DEFAULT_AUTHED_QUOTA)
+        : (nonAuthedQuota || DEFAULT_NON_AUTHED_QUOTA)
+}
+
 function extractQuotaKeyFromRequest (requestContext) {
     const isAuthed = Boolean(requestContext.context.authedItem)
-    const identifier = isAuthed ? requestContext.context.authedItem.id : requestContext.context.req.ip
-    const identityPrefix = isAuthed ? 'user' : 'ip'
-    const key = buildQuotaKey(identityPrefix, identifier)
 
-    return { isAuthed, key, identifier }
+    return getQuotaKey({
+        isAuthed,
+        userId: isAuthed ? requestContext.context.authedItem.id : null,
+        ip: requestContext.context.req.ip,
+    })
 }
 
 function addComplexity (existingComplexity, newComplexity) {
@@ -32,6 +59,8 @@ function addComplexity (existingComplexity, newComplexity) {
 
 module.exports = {
     extractQuotaKeyFromRequest,
+    getQuotaKey,
+    getQuotaLimit,
     addComplexity,
     buildQuotaKey,
 }

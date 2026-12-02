@@ -16,7 +16,7 @@ const {
     ERROR_TYPE,
 } = require('./constants')
 const { extractWhereComplexityFactor, extractRelationsComplexityFactor } = require('./query.utils')
-const { extractQuotaKeyFromRequest, addComplexity, buildQuotaKey } = require('./request.utils')
+const { addComplexity, buildQuotaKey, extractQuotaKeyFromRequest, getQuotaLimit } = require('./request.utils')
 const { extractPossibleArgsFromSchemaQueries, extractKeystoneListsData } = require('./schema.utils')
 
 const { extractQueriesAndMutationsFromRequest } = require('../utils/requests')
@@ -194,12 +194,13 @@ class ApolloRateLimitingPlugin {
                 })
 
                 const { isAuthed, key, identifier } = extractQuotaKeyFromRequest(requestContext)
-
-                let allowedQuota = isAuthed ? this.#authedQuota : this.#nonAuthedQuota
-
-                if (this.#customQuotas.hasOwnProperty(identifier)) {
-                    allowedQuota = this.#customQuotas[identifier]
-                }
+                const allowedQuota = getQuotaLimit({
+                    isAuthed,
+                    identifier,
+                    authedQuota: this.#authedQuota,
+                    nonAuthedQuota: this.#nonAuthedQuota,
+                    customQuotas: this.#customQuotas,
+                })
 
 
                 // NOTE: Request in batch are executed via Promise.all (probably),
