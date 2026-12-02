@@ -11,6 +11,7 @@ const isString = require('lodash/isString')
 
 const { SERVER_URL, SBERCLOUD_OBS_CONFIG } = require('@open-condo/config')
 const conf = require('@open-condo/config')
+const { getAppClients, parseEnvClients } = require('@open-condo/files/appClients')
 const { getLogger } = require('@open-condo/keystone/logging')
 
 const { UUID_REGEXP } = require('./constants')
@@ -102,7 +103,6 @@ class SberCloudFileAdapter {
         this.shouldResolveDirectUrl = config.isPublic
         this.saveFileName = config.saveFileName
         this.acl = new SberCloudObsAcl(config)
-        this._appClients = conf['FILE_UPLOAD_CONFIG'] ? get(JSON.parse(conf['FILE_UPLOAD_CONFIG']), 'clients', {}) : {}
     }
 
     getObjectKey (file) {
@@ -281,7 +281,7 @@ class SberCloudFileAdapter {
         return `${id}${path.extname(originalFilename).replace(forbiddenCharacters, '')}` // will skip adding originalFilename
     }
 
-    publicUrl ({ filename, originalFilename, ...props }, user) {
+    publicUrl ({ filename, originalFilename, ...props }, user, appClients) {
         // It is possible to sign public URL here and to return the signed URL with access token without using middleware.
         // We are using middleware on the following reasons
         // 1. we want file urls to point to our server
@@ -297,7 +297,8 @@ class SberCloudFileAdapter {
                 throw new Error('FILE_SECRET is not configured')
             }
 
-            sign = jwt.sign({ id: props.id, filename, fileClientId: folder, user }, this._appClients[folder]?.secret || conf['FILE_SECRET'], { expiresIn: '1h', algorithm: 'HS256' })
+            const clients = appClients || parseEnvClients()
+            sign = jwt.sign({ id: props.id, filename, fileClientId: folder, user }, clients[folder]?.secret || conf['FILE_SECRET'], { expiresIn: '1h', algorithm: 'HS256' })
         }
         if (this.shouldResolveDirectUrl) {
             return this.acl.generateUrl({
@@ -338,7 +339,6 @@ class SberCloudFileAdapter {
 const obsRouterHandler = ({ keystone }) => {
 
     const obsConfig = SBERCLOUD_OBS_CONFIG ? JSON.parse(SBERCLOUD_OBS_CONFIG) : {}
-    const appClients = conf['FILE_UPLOAD_CONFIG'] ? get(JSON.parse(conf['FILE_UPLOAD_CONFIG']), 'clients', {}) : {}
     const Acl = new SberCloudObsAcl(obsConfig)
 
     return async function (req, res, next) {
@@ -440,6 +440,7 @@ const obsRouterHandler = ({ keystone }) => {
                 const pathArgs = req.path.split('/')
                 const appId = pathArgs[pathArgs.length - 2]
                 const { sign } = req.query
+                const appClients = await getAppClients()
 
                 if (!(appId in appClients)) {
                     res.status(404)
