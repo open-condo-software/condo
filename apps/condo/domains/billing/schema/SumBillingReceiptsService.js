@@ -20,7 +20,7 @@ const ERRORS = {
         code: 'BAD_USER_INPUT',
         type: WRONG_VALUE,
         message: 'You must specify one of two values: tin or organization',
-    }, 
+    },
     BAD_PERIOD_FORMAT: {
         mutation: '_allBillingReceiptsSum',
         variable: ['data', 'period'],
