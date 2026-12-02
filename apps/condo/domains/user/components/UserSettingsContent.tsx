@@ -174,7 +174,7 @@ export const UserSettingsContent: React.FC = () => {
     const [resetUserMutation] = useResetUserMutation({
         onError: (error) => {
             const isExpiredToken = error?.graphQLErrors?.some((gqlError) =>
-                ['INVALID_TOKEN', 'UNSUPPORTED_TOKEN', 'TOKEN_NOT_FOUND'].includes(gqlError.extensions?.type))
+                ['INVALID_TOKEN', 'UNSUPPORTED_TOKEN', 'TOKEN_NOT_FOUND'].includes(gqlError.extensions?.type as string))
             if (isExpiredToken) {
                 // NOTE: Case with a getting a new sudo token.
                 // This is processed in "action handler"
@@ -318,7 +318,7 @@ export const UserSettingsContent: React.FC = () => {
         if (resetFailed(res)) {
             // @ts-ignore
             const isExpiredSudoToken = res?.errors?.graphQLErrors?.some((gqlError) =>
-                ['INVALID_TOKEN', 'UNSUPPORTED_TOKEN', 'TOKEN_NOT_FOUND'].includes(gqlError?.extensions?.type))
+                ['INVALID_TOKEN', 'UNSUPPORTED_TOKEN', 'TOKEN_NOT_FOUND'].includes(gqlError?.extensions?.type as string))
             if (!isExpiredSudoToken) throw new Error('Cannot delete profile')
             // Drop the consumed/expired token and retry once with a fresh one
             clearSudoToken()
