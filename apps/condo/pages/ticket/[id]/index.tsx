@@ -162,9 +162,10 @@ const TicketHeader = ({ ticket, handleTicketStatusChanged, organization, employe
 
     const getTimeSinceCreation = useCallback(() => {
         const diffInMinutes = dayjs().diff(dayjs(statusUpdatedAt), 'minutes')
-        const daysHavePassed = Math.floor(diffInMinutes / (24 * 60))
-        const hoursHavePassed = Math.floor((diffInMinutes % (24 * 60)) / 60)
-        const minutesHavePassed = diffInMinutes % 60
+        const duration = dayjs.duration(diffInMinutes, 'minutes')
+        const daysHavePassed = Math.floor(duration.asDays())
+        const hoursHavePassed = Math.floor(duration.asHours()) % 24
+        const minutesHavePassed = Math.floor(duration.asMinutes()) % 60
 
         const timeSinceCreation = compact([
             daysHavePassed > 0 && DaysShortMessage.replace('{days}', String(daysHavePassed)),
