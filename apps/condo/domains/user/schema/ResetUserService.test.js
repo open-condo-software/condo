@@ -21,6 +21,7 @@ const { makeClientWithServiceConsumer } = require('@condo/domains/resident/utils
 const { DELETED_USER_NAME } = require('@condo/domains/user/constants')
 const {
     makeClientWithNewRegisteredAndLoggedInUser,
+    makeClientWithResidentUser,
     registerNewUser,
     resetUserByTestClient,
     makeClientWithSupportUser,
@@ -460,7 +461,7 @@ describe('ResetUserService', () => {
         ]))
     })
 
-    test('user cannot reset their account without sudo token', async () => {
+    test('staff user cannot reset their account without sudo token', async () => {
         const client = await makeClientWithNewRegisteredAndLoggedInUser()
         const payload = {
             user: { id: client.user.id },
@@ -475,6 +476,34 @@ describe('ResetUserService', () => {
                 type: 'INVALID_TOKEN',
             },
         )
+    })
+
+    // DEPRECATED
+    test('resident user can reset their account without sudo token', async () => {
+        const client = await makeClientWithResidentUser()
+
+        await resetUserByTestClient(client, {
+            user: { id: client.user.id },
+        })
+
+        const [resetUser] = await UserAdmin.getAll(admin, { id: client.user.id })
+        expect(resetUser.id).toEqual(client.user.id)
+        expect(resetUser.name).toEqual(DELETED_USER_NAME)
+        expect(resetUser.phone).toBeNull()
+        expect(resetUser.email).toBeNull()
+    })
+
+    test('resident user can reset their account with any token', async () => {
+        const client = await makeClientWithResidentUser()
+
+        await resetUserByTestClient(client, {
+            user: { id: client.user.id },
+            token: faker.random.alphaNumeric(10),
+        })
+
+        const [resetUser] = await UserAdmin.getAll(admin, { id: client.user.id })
+        expect(resetUser.id).toEqual(client.user.id)
+        expect(resetUser.name).toEqual(DELETED_USER_NAME)
     })
 
     test('user cannot reset their account with non-sudo token', async () => {

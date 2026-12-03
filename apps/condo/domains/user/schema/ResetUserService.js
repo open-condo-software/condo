@@ -24,6 +24,7 @@ const { DV_VERSION_MISMATCH } = require('@condo/domains/common/constants/errors'
 const { OrganizationEmployee, OrganizationEmployeeRequest } = require('@condo/domains/organization/utils/serverSchema')
 const access = require('@condo/domains/user/access/ResetUserService')
 const { DELETED_USER_NAME } = require('@condo/domains/user/constants')
+const { RESIDENT } = require('@condo/domains/user/constants/common')
 const { User, UserSudoToken } = require('@condo/domains/user/utils/serverSchema')
 const { detectTokenTypeSafely, TOKEN_TYPES } = require('@condo/domains/user/utils/tokens')
 
@@ -126,7 +127,8 @@ const ResetUserService = new GQLCustomSchema('ResetUserService', {
             access: access.canResetUser,
             schema: 'resetUser(data: ResetUserInput!): ResetUserOutput',
             doc: {
-                summary: 'Used for cleaning existing user to avoid utilizing every time new phone and email',
+                summary: 'Used for cleaning existing user to avoid utilizing every time new phone and email.' +
+                    ' DEPRECATED: calling without "token" for resident users is deprecated (kept for mobile apps compatibility) and will be forbidden in a future version.',
                 errors: ERRORS,
             },
             resolver: async (parent, args, context) => {
@@ -148,9 +150,11 @@ const ResetUserService = new GQLCustomSchema('ResetUserService', {
                 }
 
                 const isSelfReset = user.id === context?.authedItem?.id
-                const sudoToken = isSelfReset ? await _validateSudoToken(user.id, token, context) : null
+                // DEPRECATED
+                const sudoToken = isSelfReset && userEntity.type !== RESIDENT
+                    ? await _validateSudoToken(user.id, token, context)
+                    : null
 
-                // Irreversible credential wipe goes last: on failure anywhere above the user keeps credentials and can retry
                 const employees = await find('OrganizationEmployee', { user: { id: user.id }, deletedAt: null })
                 for (const employee of employees) {
                     await OrganizationEmployee.softDelete(context, employee.id, 'id', { dv: 1, sender })
