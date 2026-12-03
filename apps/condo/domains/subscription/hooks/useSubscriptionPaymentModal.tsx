@@ -1,4 +1,3 @@
-import { QRCodeCanvas } from '@rc-component/qrcode'
 import { Row, Col, RowProps } from 'antd'
 import dayjs from 'dayjs'
 import getConfig from 'next/config'
@@ -13,6 +12,7 @@ import { useLayoutContext } from '@condo/domains/common/components/LayoutContext
 import { UI_HIDE_PAID_FEATURES } from '@condo/domains/common/constants/featureflags'
 
 import { createInvoiceDocDefinition, generatePDF } from '../utils/clientSchema/pdf'
+import { getQRCodeValue, QRCodeComponent as CountryQRCode, hasQRCodeProvider } from '../utils/clientSchema/qrCode'
 
 import type { RegisterSubscriptionBundleReturnType } from './useActivateSubscriptions'
 
@@ -122,6 +122,7 @@ export const useSubscriptionPaymentModal = ({
         { id: 'subscription.invoiceModal.closingDocs.description' },
         { tin: CLOSING_DOCS_REQUISITES.tin, edoId: CLOSING_DOCS_REQUISITES.edoId },
     )
+    const AmountToPayMessage = intl.formatMessage({ id: 'subscription.invoicePdf.amountToPay' })
 
     const { breakpoints } = useLayoutContext()
 
@@ -337,53 +338,15 @@ export const useSubscriptionPaymentModal = ({
         handleIssueInvoice,
     ])
 
-    // NOTE: Only for Russia: ГОСТ Р 56042-2014
-    const getQRCodeValue = useCallback((purpose, sum) => {
-        if (!SUBSCRIPTION_PAYMENT_REQUISITES.name || !SUBSCRIPTION_PAYMENT_REQUISITES.personalAccount || !SUBSCRIPTION_PAYMENT_REQUISITES.bankName || !SUBSCRIPTION_PAYMENT_REQUISITES.bic || !SUBSCRIPTION_PAYMENT_REQUISITES.correspondentAccount) {
-            throw new Error('Missing required requisites for QR code generation')
-        }
-
-        if (!purpose || !sum) {
-            throw new Error('Missing required purpose or sum for QR code generation')
-        }
-
-        const separator = '|'
-        const requisiteSeperator = '='
-
-        // metadata
-        const formatIdentifier = 'ST'
-        const version = '0001'
-        const characterSetIdentifier = '2'
-        const metadata = formatIdentifier + version + characterSetIdentifier
-
-        const getRequisiteLine = (key: string, value: string) => `${key}${requisiteSeperator}${value}`
-
-        const qrCodeData = [
-            // metadata
-            metadata,
-
-            // required requisites (the order matters)
-            getRequisiteLine('Name', SUBSCRIPTION_PAYMENT_REQUISITES.name),
-            getRequisiteLine('PersonalAcc', SUBSCRIPTION_PAYMENT_REQUISITES.personalAccount),
-            getRequisiteLine('BankName', SUBSCRIPTION_PAYMENT_REQUISITES.bankName),
-            getRequisiteLine('BIC', SUBSCRIPTION_PAYMENT_REQUISITES.bic),
-            getRequisiteLine('CorrespAcc', SUBSCRIPTION_PAYMENT_REQUISITES.correspondentAccount),
-
-            // optional requisites
-            getRequisiteLine('Sum', sum),
-            getRequisiteLine('Purpose', purpose),
-            SUBSCRIPTION_PAYMENT_REQUISITES.tin ? getRequisiteLine('PayeeINN', SUBSCRIPTION_PAYMENT_REQUISITES.tin) : null,
-            SUBSCRIPTION_PAYMENT_REQUISITES.iec ? getRequisiteLine('KPP', SUBSCRIPTION_PAYMENT_REQUISITES.iec) : null,
-        ]
-
-        return qrCodeData.filter(Boolean).join(separator)
-    }, [])
-
     const InvoiceModal = useMemo(() => {
         // if (!invoice) return null
 
         const isSmallScreen = !breakpoints.DESKTOP_SMALL
-        const qrCodeValue = getQRCodeValue('Л12', '1')
+        const showQR = hasQRCodeProvider()
+        const qrCodeValue = showQR
+            ? getQRCodeValue({ purpose: 'Л12', sum: '1', requisites: SUBSCRIPTION_PAYMENT_REQUISITES })
+            : null
+        const InvoiceAmountParts = invoice?.toPay ? intl.formatNumberToParts(parseFloat(invoice.toPay), { style: 'currency', currency: invoice?.currencyCode }) : []
 
         return (
             <Modal
@@ -482,13 +445,13 @@ export const useSubscriptionPaymentModal = ({
                                                             <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, width: '100%' }}>
                                                                 <div style={{ display: 'inline-flex', textWrap: 'nowrap', flexShrink: 0 }}>
                                                                     <Typography.Title level={3}>
-                                                                        {intl.formatMessage({ id: 'subscription.invoicePdf.amountToPay' })}
+                                                                        {AmountToPayMessage}
                                                                     </Typography.Title>
                                                                 </div>
                                                                 <div style={{ flex: 1, borderBottom: '1px solid #E1E5ED', minWidth: 20 }}></div>
                                                                 <div style={{ display: 'inline-flex', textAlign: 'end' }}>
                                                                     <Typography.Title level={3}>
-                                                                        {intl.formatNumberToParts(parseFloat(invoice?.toPay), { style: 'currency', currency: invoice?.currencyCode }).map((part, index) => {
+                                                                        {InvoiceAmountParts.map((part, index) => {
                                                                             return ['fraction', 'decimal'].includes(part.type) ? part.value : part.value
                                                                         })}
                                                                     </Typography.Title>
@@ -506,7 +469,9 @@ export const useSubscriptionPaymentModal = ({
                                                         icon={<Copy size='small' />}
                                                         children={CopyRequisitesMessage}
                                                         onClick={async () => {
-                                                            await navigator.clipboard.writeText(qrCodeValue)
+                                                            if (qrCodeValue) {
+                                                                await navigator.clipboard.writeText(qrCodeValue)
+                                                            }
                                                         }}
                                                     />
                                                 </Col>
@@ -516,29 +481,31 @@ export const useSubscriptionPaymentModal = ({
                                     </Row>
                                 </div>
                             </Col>
-                            <Col flex={isSmallScreen ? 'auto' : 'none'}>
-                                <div style={{ backgroundColor: '#F2F4F6', padding: '32px 24px', borderRadius: 16, maxWidth: isSmallScreen ? undefined : 320, textAlign: 'center', marginLeft: 'auto', marginRight: 'auto' }}>
-                                    <Row gutter={[0, 12]}>
-                                        <Col span={24}>
-                                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                                                <div style={{ display: 'flex', overflow: 'hidden', borderRadius: 16, padding: breakpoints.TABLET_SMALL ? 24 : 16, backgroundColor: '#ffffff' }}>
-                                                    <QRCodeCanvas
-                                                        value={qrCodeValue}
-                                                        size={breakpoints.TABLET_SMALL ? 200 : 150}
-                                                    />
+                            {showQR && (
+                                <Col flex={isSmallScreen ? 'auto' : 'none'}>
+                                    <div style={{ backgroundColor: '#F2F4F6', padding: '32px 24px', borderRadius: 16, maxWidth: isSmallScreen ? undefined : 320, textAlign: 'center', marginLeft: 'auto', marginRight: 'auto' }}>
+                                        <Row gutter={[0, 12]}>
+                                            <Col span={24}>
+                                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                                                    <div style={{ display: 'flex', overflow: 'hidden', borderRadius: 16, padding: breakpoints.TABLET_SMALL ? 24 : 16, backgroundColor: '#ffffff' }}>
+                                                        <CountryQRCode
+                                                            value={qrCodeValue}
+                                                            size={breakpoints.TABLET_SMALL ? 200 : 150}
+                                                        />
+                                                    </div>
                                                 </div>
-                                            </div>
-                                        </Col>
-                                        <Col span={24}>
-                                            <div style={{ display: 'inline-flex', maxWidth: isSmallScreen ? 400 : 320 }}>
-                                                <Typography.Paragraph size='medium'>
-                                                    {QrDescriptionMessage}
-                                                </Typography.Paragraph>
-                                            </div>
-                                        </Col>
-                                    </Row>
-                                </div>
-                            </Col>
+                                            </Col>
+                                            <Col span={24}>
+                                                <div style={{ display: 'inline-flex', maxWidth: isSmallScreen ? 400 : 320 }}>
+                                                    <Typography.Paragraph size='medium'>
+                                                        {QrDescriptionMessage}
+                                                    </Typography.Paragraph>
+                                                </div>
+                                            </Col>
+                                        </Row>
+                                    </div>
+                                </Col>
+                            )}
                         </Row>
                     </Col>
                     <Col span={24}>
@@ -588,7 +555,7 @@ export const useSubscriptionPaymentModal = ({
         ClosingDocsTitleMessage,
         ClosingDocsDescriptionMessage,
         ClosingDocsInstructionMessage,
-        getQRCodeValue,
+        AmountToPayMessage,
         intl,
     ])
 
