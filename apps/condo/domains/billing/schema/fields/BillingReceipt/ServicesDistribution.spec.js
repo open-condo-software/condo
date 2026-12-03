@@ -185,13 +185,19 @@ describe('BillingReceipt servicesDistribution', () => {
         ])
     })
 
-    test('does not load the flag when there are no services or their total differs from the receipt total', async () => {
+    test('does not load the flag when there are no services', async () => {
         expect(await resolve([])).toEqual([])
         expect(await resolve(null)).toEqual([])
+        expect(getFeatureValue).not.toHaveBeenCalled()
+    })
+
+    test('returns the services distribution when the services total differs from the receipt total', async () => {
         expect(await resolve([
             { name: 'Hot water', toPay: '0.1' },
             { name: 'Water removal', toPay: '0.2' },
-        ], 'ru', '0.4')).toEqual([])
-        expect(getFeatureValue).not.toHaveBeenCalled()
+        ], 'ru', '0.4')).toEqual([
+            { categoryName: getLocalized('ru', 'billing.category.water_removal.name'), amount: '0.20', color: '#0000ff' },
+            { categoryName: getLocalized('ru', 'billing.category.hot_water.name'), amount: '0.10', color: '#ff0000' },
+        ])
     })
 })
