@@ -29,11 +29,12 @@ class FileMiddleware {
     } = {}) {
         this.apiPrefix = apiPrefix
         this.processRequestOptions = { maxFieldSize, maxFileSize, maxFiles }
-        const { quota } = this.loadQuotaConfig()
+        const { quota } = this.loadConfig()
         this.quota = quota
     }
 
-    loadQuotaConfig () {
+    // Public for other apps that read the env quota and client map at startup.
+    loadConfig () {
         const config = conf['FILE_UPLOAD_CONFIG']
         if (!config) {
             // Database mode can run without FILE_UPLOAD_CONFIG; quota uses schema defaults.
@@ -63,7 +64,7 @@ class FileMiddleware {
             return true
         }
         // Env mode: same gate as before — need a parseable FILE_UPLOAD_CONFIG with clients.
-        const { clients } = this.loadQuotaConfig()
+        const { clients } = this.loadConfig()
         return Boolean(clients)
     }
 
