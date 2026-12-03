@@ -51733,7 +51733,7 @@ export type Mutation = {
   resendMessage?: Maybe<ResendMessageOutput>;
   resetOrganization?: Maybe<ResetOrganizationOutput>;
   /**
-   * Used for cleaning existing user to avoid utilizing every time new phone and email
+   * Used for cleaning existing user to avoid utilizing every time new phone and email. DEPRECATED: calling without "token" for resident users is deprecated (kept for mobile apps compatibility) and will be forbidden in a future version.
    *
    *
    *
