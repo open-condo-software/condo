@@ -89,7 +89,7 @@ class FileMiddleware {
             return async (req, res, next) => {
                 try {
                     const appClients = await getAppClients({ keystone })
-                    return expressHandler({ keystone, appClients })(req, res, next)
+                    return await expressHandler({ keystone, appClients })(req, res, next)
                 } catch (err) {
                     next(err)
                 }
