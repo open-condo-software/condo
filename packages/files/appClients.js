@@ -81,8 +81,7 @@ function mergeAppClients (envClients, dbRows) {
     return result
 }
 
-async function readCachedClients (kv) {
-    const raw = await kv.get(CACHE_KEY)
+function parseCachedClients (raw) {
     if (!raw) return null
     try {
         const parsed = JSON.parse(raw)
@@ -92,10 +91,6 @@ async function readCachedClients (kv) {
         logger.warn({ msg: 'File upload clients cache entry is not valid JSON', err })
         return null
     }
-}
-
-async function writeCachedClients (kv, clients) {
-    await kv.set(CACHE_KEY, JSON.stringify(clients), 'EX', CACHE_TTL_SEC)
 }
 
 async function clearAppClientsCache () {
@@ -120,23 +115,22 @@ async function loadClientsFromDatabase () {
 
 async function refreshAppClientsCache () {
     const client = getCacheClient()
+    let clients
     try {
-        const clients = await loadClientsFromDatabase()
-        if (client) {
-            try {
-                await writeCachedClients(client, clients)
-            } catch (err) {
-                logger.error({ msg: 'Failed to store file upload clients cache', err })
-            }
-        }
-        return clients
+        clients = await loadClientsFromDatabase()
     } catch (err) {
-        logger.error({
-            msg: 'Failed to load FileUploadClient rows, using environment clients',
-            err,
-        })
-        return parseEnvClients()
+        logger.error({ msg: 'Failed to load FileUploadClient rows', err })
+        throw err
     }
+
+    if (client) {
+        try {
+            await client.set(CACHE_KEY, JSON.stringify(clients), 'EX', CACHE_TTL_SEC)
+        } catch (err) {
+            logger.error({ msg: 'Failed to store file upload clients cache', err })
+        }
+    }
+    return clients
 }
 
 /**
@@ -156,7 +150,7 @@ async function getAppClients (_options = {}) {
     const client = getCacheClient()
     if (client) {
         try {
-            const cached = await readCachedClients(client)
+            const cached = parseCachedClients(await client.get(CACHE_KEY))
             if (cached) return cached
         } catch (err) {
             logger.error({ msg: 'Failed to read file upload clients cache', err })

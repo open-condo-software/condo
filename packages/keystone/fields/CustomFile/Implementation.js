@@ -75,8 +75,9 @@ class CustomFile extends FileWithUTF8Name.implementation {
             return conf.FILE_SERVICE_URL
         }
 
-        // Apps without local FileMiddleware attach to condo over HTTP (signature-only)
-        if (!conf['FILE_UPLOAD_CONFIG'] && conf.CONDO_DOMAIN) {
+        // Apps without local file clients attach to condo over HTTP (signature-only).
+        // Database mode counts as local even when FILE_UPLOAD_CONFIG is unset.
+        if (!this._hasLocalFileClients() && conf.CONDO_DOMAIN) {
             return conf.CONDO_DOMAIN
         }
 

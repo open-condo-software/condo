@@ -26,6 +26,7 @@ const {
     expectToThrowAccessDeniedErrorToObjects,
     expectToThrowUniqueConstraintViolationError,
     expectToThrowGQLError,
+    expectToThrowGraphQLRequestError,
 } = require('@open-condo/keystone/test.utils')
 
 const {
@@ -130,6 +131,20 @@ describe('FileUploadClient', () => {
                     await updateTestFileUploadClient(user, created.id, { isEnabled: false })
                 })
             })
+
+            test('clientId and secret cannot be changed', async () => {
+                const [created] = await createTestFileUploadClient(admin)
+                await expectToThrowGraphQLRequestError(async () => {
+                    await updateTestFileUploadClient(admin, created.id, {
+                        clientId: faker.random.alphaNumeric(12),
+                    })
+                }, 'Field "clientId" is not defined by type "FileUploadClientUpdateInput"')
+                await expectToThrowGraphQLRequestError(async () => {
+                    await updateTestFileUploadClient(admin, created.id, {
+                        secret: faker.random.alphaNumeric(16),
+                    })
+                }, 'Field "secret" is not defined by type "FileUploadClientUpdateInput"')
+            })
         })
     })
 
@@ -222,26 +237,26 @@ describe('FileUploadClient', () => {
             process.env.FILE_UPLOAD_CLIENTS_SOURCE = 'database'
             await clearAppClientsCache()
 
-            const dbSecret = faker.random.alphaNumeric(24)
             const existing = await FileUploadClient.getAll(admin, {
                 clientId: envClientId,
                 deletedAt: null,
             })
-            if (existing.length) {
-                await updateTestFileUploadClient(admin, existing[0].id, {
-                    secret: dbSecret,
-                    isEnabled: true,
-                })
-            } else {
-                await createTestFileUploadClient(admin, {
-                    clientId: envClientId,
-                    secret: dbSecret,
-                    isEnabled: true,
+            for (const row of existing) {
+                await updateTestFileUploadClient(admin, row.id, {
+                    deletedAt: new Date().toISOString(),
                 })
             }
-            await clearAppClientsCache()
 
             const { keystone } = await getSchemaCtx('FileUploadClient')
+            await getAppClients({ keystone })
+
+            const dbSecret = faker.random.alphaNumeric(24)
+            await createTestFileUploadClient(admin, {
+                clientId: envClientId,
+                secret: dbSecret,
+                isEnabled: true,
+            })
+
             const clients = await getAppClients({ keystone })
             expect(clients[envClientId].secret).toEqual(dbSecret)
 
@@ -258,6 +273,9 @@ describe('FileUploadClient', () => {
             process.env.FILE_UPLOAD_CLIENTS_SOURCE = 'database'
             await clearAppClientsCache()
 
+            const { keystone } = await getSchemaCtx('FileUploadClient')
+            await getAppClients({ keystone })
+
             const dbOnlyId = `dbonly${faker.random.alphaNumeric(8)}`
             const dbSecret = faker.random.alphaNumeric(24)
             await createTestFileUploadClient(admin, {
@@ -265,7 +283,6 @@ describe('FileUploadClient', () => {
                 secret: dbSecret,
                 isEnabled: true,
             })
-            await clearAppClientsCache()
 
             const uploadResponse = await uploadWithClientId(dbOnlyId)
             expect(uploadResponse.status).toEqual(200)
@@ -286,10 +303,7 @@ describe('FileUploadClient', () => {
             let rowId
             if (existing.length) {
                 rowId = existing[0].id
-                await updateTestFileUploadClient(admin, rowId, {
-                    secret: dbSecret,
-                    isEnabled: true,
-                })
+                await updateTestFileUploadClient(admin, rowId, { isEnabled: true })
             } else {
                 const [row] = await createTestFileUploadClient(admin, {
                     clientId: envClientId,
@@ -298,10 +312,11 @@ describe('FileUploadClient', () => {
                 })
                 rowId = row.id
             }
-            await updateTestFileUploadClient(admin, rowId, { isEnabled: false })
-            await clearAppClientsCache()
 
             const { keystone } = await getSchemaCtx('FileUploadClient')
+            await getAppClients({ keystone })
+            await updateTestFileUploadClient(admin, rowId, { isEnabled: false })
+
             const clients = await getAppClients({ keystone })
             expect(clients[envClientId].secret).toEqual(envSecret)
         })
