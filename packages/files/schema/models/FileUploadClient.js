@@ -38,6 +38,7 @@ const FileUploadClient = new GQLListSchema('FileUploadClient', {
             schemaDoc: 'Public file client id used as meta.fileClientId and as the storage folder name',
             type: 'Text',
             isRequired: true,
+            access: { create: true, read: true, update: false },
             hooks: {
                 validateInput: validateFileClientField(FileClientIdSchema),
             },
@@ -54,6 +55,7 @@ const FileUploadClient = new GQLListSchema('FileUploadClient', {
             type: 'Text',
             sensitive: true,
             isRequired: true,
+            access: { create: true, read: true, update: false },
             hooks: {
                 validateInput: validateFileClientField(AppClientSchema.shape.secret),
             },
