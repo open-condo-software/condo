@@ -82001,7 +82001,6 @@ export type Query = {
   /**  Search for all ResetUserLimitAction items which match the where clause.  */
   allResetUserLimitActions?: Maybe<Array<Maybe<ResetUserLimitAction>>>;
   allResidentBillingReceipts?: Maybe<Array<Maybe<ResidentBillingReceiptOutput>>>;
-  allResidentBillingVirtualReceipts?: Maybe<Array<Maybe<ResidentBillingReceiptOutput>>>;
   /**  Search for all ResidentHistoryRecord items which match the where clause.  */
   allResidentHistoryRecords?: Maybe<Array<Maybe<ResidentHistoryRecord>>>;
   /**  Search for all Resident items which match the where clause.  */
@@ -89589,14 +89588,6 @@ export type QueryAllResidentBillingReceiptsArgs = {
 };
 
 
-export type QueryAllResidentBillingVirtualReceiptsArgs = {
-  first?: InputMaybe<Scalars['Int']['input']>;
-  skip?: InputMaybe<Scalars['Int']['input']>;
-  sortBy?: InputMaybe<Array<SortResidentBillingVirtualReceiptsBy>>;
-  where?: InputMaybe<ResidentBillingVirtualReceiptWhereInput>;
-};
-
-
 export type QueryAllResidentHistoryRecordsArgs = {
   first?: InputMaybe<Scalars['Int']['input']>;
   orderBy?: InputMaybe<Scalars['String']['input']>;
@@ -93414,65 +93405,6 @@ export type ResidentBillingReceiptWhereInput = {
   toPay_lte?: InputMaybe<Scalars['String']['input']>;
   toPay_not?: InputMaybe<Scalars['String']['input']>;
   toPay_not_in?: InputMaybe<Array<InputMaybe<Scalars['String']['input']>>>;
-};
-
-export type ResidentBillingVirtualReceiptWhereInput = {
-  AND?: InputMaybe<Array<InputMaybe<ResidentBillingVirtualReceiptWhereInput>>>;
-  OR?: InputMaybe<Array<InputMaybe<ResidentBillingVirtualReceiptWhereInput>>>;
-  id?: InputMaybe<Scalars['ID']['input']>;
-  id_in?: InputMaybe<Array<InputMaybe<Scalars['ID']['input']>>>;
-  id_not?: InputMaybe<Scalars['ID']['input']>;
-  id_not_in?: InputMaybe<Array<InputMaybe<Scalars['ID']['input']>>>;
-  period?: InputMaybe<Scalars['String']['input']>;
-  period_contains?: InputMaybe<Scalars['String']['input']>;
-  period_contains_i?: InputMaybe<Scalars['String']['input']>;
-  period_ends_with?: InputMaybe<Scalars['String']['input']>;
-  period_ends_with_i?: InputMaybe<Scalars['String']['input']>;
-  period_i?: InputMaybe<Scalars['String']['input']>;
-  period_not?: InputMaybe<Scalars['String']['input']>;
-  period_not_contains?: InputMaybe<Scalars['String']['input']>;
-  period_not_contains_i?: InputMaybe<Scalars['String']['input']>;
-  period_not_ends_with?: InputMaybe<Scalars['String']['input']>;
-  period_not_ends_with_i?: InputMaybe<Scalars['String']['input']>;
-  period_not_i?: InputMaybe<Scalars['String']['input']>;
-  period_not_starts_with?: InputMaybe<Scalars['String']['input']>;
-  period_not_starts_with_i?: InputMaybe<Scalars['String']['input']>;
-  period_starts_with?: InputMaybe<Scalars['String']['input']>;
-  period_starts_with_i?: InputMaybe<Scalars['String']['input']>;
-  printableNumber?: InputMaybe<Scalars['String']['input']>;
-  printableNumber_contains?: InputMaybe<Scalars['String']['input']>;
-  printableNumber_contains_i?: InputMaybe<Scalars['String']['input']>;
-  printableNumber_ends_with?: InputMaybe<Scalars['String']['input']>;
-  printableNumber_ends_with_i?: InputMaybe<Scalars['String']['input']>;
-  printableNumber_i?: InputMaybe<Scalars['String']['input']>;
-  printableNumber_not?: InputMaybe<Scalars['String']['input']>;
-  printableNumber_not_contains?: InputMaybe<Scalars['String']['input']>;
-  printableNumber_not_contains_i?: InputMaybe<Scalars['String']['input']>;
-  printableNumber_not_ends_with?: InputMaybe<Scalars['String']['input']>;
-  printableNumber_not_ends_with_i?: InputMaybe<Scalars['String']['input']>;
-  printableNumber_not_i?: InputMaybe<Scalars['String']['input']>;
-  printableNumber_not_starts_with?: InputMaybe<Scalars['String']['input']>;
-  printableNumber_not_starts_with_i?: InputMaybe<Scalars['String']['input']>;
-  printableNumber_starts_with?: InputMaybe<Scalars['String']['input']>;
-  printableNumber_starts_with_i?: InputMaybe<Scalars['String']['input']>;
-  serviceConsumer?: InputMaybe<ServiceConsumerWhereInput>;
-  serviceConsumer_is_null?: InputMaybe<Scalars['Boolean']['input']>;
-  toPay?: InputMaybe<Scalars['String']['input']>;
-  toPay_contains?: InputMaybe<Scalars['String']['input']>;
-  toPay_contains_i?: InputMaybe<Scalars['String']['input']>;
-  toPay_ends_with?: InputMaybe<Scalars['String']['input']>;
-  toPay_ends_with_i?: InputMaybe<Scalars['String']['input']>;
-  toPay_i?: InputMaybe<Scalars['String']['input']>;
-  toPay_not?: InputMaybe<Scalars['String']['input']>;
-  toPay_not_contains?: InputMaybe<Scalars['String']['input']>;
-  toPay_not_contains_i?: InputMaybe<Scalars['String']['input']>;
-  toPay_not_ends_with?: InputMaybe<Scalars['String']['input']>;
-  toPay_not_ends_with_i?: InputMaybe<Scalars['String']['input']>;
-  toPay_not_i?: InputMaybe<Scalars['String']['input']>;
-  toPay_not_starts_with?: InputMaybe<Scalars['String']['input']>;
-  toPay_not_starts_with_i?: InputMaybe<Scalars['String']['input']>;
-  toPay_starts_with?: InputMaybe<Scalars['String']['input']>;
-  toPay_starts_with_i?: InputMaybe<Scalars['String']['input']>;
 };
 
 export type ResidentContactRole = {
@@ -102821,19 +102753,6 @@ export enum SortResetUserLimitActionsBy {
 }
 
 export enum SortResidentBillingReceiptsBy {
-  IdAsc = 'id_ASC',
-  IdDesc = 'id_DESC',
-  PeriodAsc = 'period_ASC',
-  PeriodDesc = 'period_DESC',
-  PrintableNumberAsc = 'printableNumber_ASC',
-  PrintableNumberDesc = 'printableNumber_DESC',
-  ServiceConsumerAsc = 'serviceConsumer_ASC',
-  ServiceConsumerDesc = 'serviceConsumer_DESC',
-  ToPayAsc = 'toPay_ASC',
-  ToPayDesc = 'toPay_DESC'
-}
-
-export enum SortResidentBillingVirtualReceiptsBy {
   IdAsc = 'id_ASC',
   IdDesc = 'id_DESC',
   PeriodAsc = 'period_ASC',
