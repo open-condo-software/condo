@@ -37,6 +37,7 @@ const { FindOrganizationsByTinLog: FindOrganizationsByTinLogGQL } = require('@co
 const { OrganizationEmployeeRequest: OrganizationEmployeeRequestGQL } = require('@condo/domains/organization/gql')
 const { SEND_ORGANIZATION_EMPLOYEE_REQUEST_MUTATION } = require('@condo/domains/organization/gql')
 const { ACCEPT_OR_REJECT_ORGANIZATION_EMPLOYEE_REQUEST_MUTATION } = require('@condo/domains/organization/gql')
+const { GET_ORGANIZATION_DETAILS_QUERY } = require('@condo/domains/organization/gql')
 /* AUTOGENERATE MARKER <IMPORT> */
 
 const OrganizationEmployeeRole = generateGQLTestUtils(OrganizationEmployeeRoleGQL)
@@ -485,6 +486,23 @@ async function acceptOrRejectOrganizationEmployeeRequestByTestClient(client, ext
     throwIfError(data, errors)
     return [data.result, attrs]
 }
+
+async function getOrganizationDetailsByTestClient(client, extraAttrs = {}) {
+    if (!client) throw new Error('no client')
+    const sender = { dv: 1, fingerprint: faker.random.alphaNumeric(8) }
+
+    const attrs = {
+        dv: 1,
+        sender,
+        ...extraAttrs,
+    }
+    const { data, errors } = await client.mutate(GET_ORGANIZATION_DETAILS_QUERY, { data: attrs })
+    console.log(
+        errors
+    )
+    throwIfError(data, errors)
+    return [data.result, attrs]
+}
 /* AUTOGENERATE MARKER <FACTORY> */
 
 module.exports = {
@@ -516,5 +534,6 @@ module.exports = {
     OrganizationEmployeeRequest, createTestOrganizationEmployeeRequest, updateTestOrganizationEmployeeRequest,
     sendOrganizationEmployeeRequestByTestClient,
     acceptOrRejectOrganizationEmployeeRequestByTestClient,
+    getOrganizationDetailsByTestClient,
 /* AUTOGENERATE MARKER <EXPORTS> */
 }

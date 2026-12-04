@@ -96318,6 +96318,26 @@ input AcceptOrRejectOrganizationEmployeeRequestInput {
   isAccepted: Boolean
 }
 
+input GetOrganizationDetailsInput {
+  dv: Int!
+  sender: SenderFieldInput!
+  organization: OrganizationWhereUniqueInput!
+}
+
+type GetOrganizationExtraDetails {
+  name: String
+  tin: String
+  iec: String
+  legalAddress: String
+  legalAddressKey: String
+  legalAddressMeta: AddressMetaField
+}
+
+type GetOrganizationDetailsOutput {
+  organization: Organization!
+  extraOrganizationDetails: GetOrganizationExtraDetails
+}
+
 input ExportPropertiesToExcelInput {
   where: PropertyWhereInput!
   sortBy: [SortPropertiesBy!]
@@ -102782,6 +102802,7 @@ type Query {
   }`
   """
   findOrganizationsByTin(data: FindOrganizationsByTinInput!): FindOrganizationsByTinOutput
+  getOrganizationDetails(data: GetOrganizationDetailsInput!): GetOrganizationDetailsOutput
   exportPropertiesToExcel(data: ExportPropertiesToExcelInput!): ExportPropertiesToExcelOutput
   allResidentBillingReceipts(where: ResidentBillingReceiptWhereInput, first: Int, skip: Int, sortBy: [SortResidentBillingReceiptsBy!]): [ResidentBillingReceiptOutput]
 
