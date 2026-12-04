@@ -33017,6 +33017,28 @@ export type GetNewsSharingRecipientsOutput = {
   receiversCount?: Maybe<Scalars['Int']['output']>;
 };
 
+export type GetOrganizationDetailsInput = {
+  dv: Scalars['Int']['input'];
+  organization: OrganizationWhereUniqueInput;
+  sender: SenderFieldInput;
+};
+
+export type GetOrganizationDetailsOutput = {
+  __typename?: 'GetOrganizationDetailsOutput';
+  extraOrganizationDetails?: Maybe<GetOrganizationExtraDetails>;
+  organization: Organization;
+};
+
+export type GetOrganizationExtraDetails = {
+  __typename?: 'GetOrganizationExtraDetails';
+  iec?: Maybe<Scalars['String']['output']>;
+  legalAddress?: Maybe<Scalars['String']['output']>;
+  legalAddressKey?: Maybe<Scalars['String']['output']>;
+  legalAddressMeta?: Maybe<AddressMetaField>;
+  name?: Maybe<Scalars['String']['output']>;
+  tin?: Maybe<Scalars['String']['output']>;
+};
+
 export enum GetOverviewDashboardAggregatePeriod {
   Day = 'day',
   Week = 'week'
@@ -82389,6 +82411,7 @@ export type Query = {
   getNewsItemsRecipientsCounters?: Maybe<GetNewsItemsRecipientsCountersOutput>;
   getNewsSharingRecipients?: Maybe<Array<Maybe<GetNewsSharingRecipientsOutput>>>;
   getNewsSharingRecipientsCounters?: Maybe<GetNewsSharingRecipientsCountersOutput>;
+  getOrganizationDetails?: Maybe<GetOrganizationDetailsOutput>;
   getOverviewDashboard?: Maybe<GetOverviewDashboardOutput>;
   /**
    * Returns phone number information from ConfirmPhoneAction, that matches provided search conditions
@@ -90419,6 +90442,11 @@ export type QueryGetNewsSharingRecipientsArgs = {
 
 export type QueryGetNewsSharingRecipientsCountersArgs = {
   data: GetNewsSharingRecipientsCountersInput;
+};
+
+
+export type QueryGetOrganizationDetailsArgs = {
+  data: GetOrganizationDetailsInput;
 };
 
 
