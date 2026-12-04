@@ -1,11 +1,10 @@
 const fs = require('fs')
 const path = require('path')
 
+const index = require('@app/condo/index')
 const { faker } = require('@faker-js/faker')
 const FormData = require('form-data')
 const jwt = require('jsonwebtoken')
-
-const index = require('@app/condo/index')
 
 const conf = require('@open-condo/config')
 const { clearAppClientsCache } = require('@open-condo/files/appClients')
