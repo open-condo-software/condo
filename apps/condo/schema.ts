@@ -51742,7 +51742,7 @@ export type Mutation = {
   resendMessage?: Maybe<ResendMessageOutput>;
   resetOrganization?: Maybe<ResetOrganizationOutput>;
   /**
-   * Used for cleaning existing user to avoid utilizing every time new phone and email
+   * Used for cleaning existing user to avoid utilizing every time new phone and email. DEPRECATED: calling without "token" for resident users is deprecated (kept for mobile apps compatibility) and will be forbidden in a future version.
    *
    *
    *
@@ -51766,6 +51766,34 @@ export type Mutation = {
    *   "code": "FORBIDDEN",
    *   "type": "CANNOT_RESET_ADMIN_USER",
    *   "message": "You cannot reset admin user"
+   * }`
+   *
+   * `{
+   *   "code": "BAD_USER_INPUT",
+   *   "type": "INVALID_TOKEN",
+   *   "message": "Invalid token",
+   *   "messageForUser": "Try again"
+   * }`
+   *
+   * `{
+   *   "code": "BAD_USER_INPUT",
+   *   "type": "UNSUPPORTED_TOKEN",
+   *   "message": "Unsupported token",
+   *   "messageForUser": "Try again"
+   * }`
+   *
+   * `{
+   *   "code": "BAD_USER_INPUT",
+   *   "type": "TOKEN_NOT_FOUND",
+   *   "message": "Unable to find non-expired UserSudoToken by specified token",
+   *   "messageForUser": "Try again"
+   * }`
+   *
+   * `{
+   *   "code": "BAD_USER_INPUT",
+   *   "type": "OPERATION_FAILED",
+   *   "message": "The operation failed",
+   *   "messageForUser": "Try again in a couple of minutes"
    * }`
    */
   resetUser?: Maybe<ResetUserOutput>;
@@ -92842,6 +92870,7 @@ export type ResetUserInput = {
   dv: Scalars['Int']['input'];
   saveName?: InputMaybe<Scalars['Boolean']['input']>;
   sender: SenderFieldInput;
+  token?: InputMaybe<Scalars['String']['input']>;
   user: UserWhereUniqueInput;
 };
 

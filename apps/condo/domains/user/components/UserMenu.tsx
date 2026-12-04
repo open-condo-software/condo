@@ -52,6 +52,7 @@ export const UserMenu: React.FC<UserMenuProps> = ({
     } = useBroadcastChannel(
         SIGN_OUT_BROADCAST_CHANNEL,
         async () => {
+            await auth.signOut()
             await router.push('/auth/signin?' + qs.stringify({ next: router.asPath }))
         }
     )
