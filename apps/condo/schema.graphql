@@ -95638,6 +95638,494 @@ input FileRecordsCreateInput {
   data: FileRecordCreateInput
 }
 
+enum FileUploadClientHistoryRecordHistoryActionType {
+  c
+  u
+  d
+}
+
+""" A keystone list """
+type FileUploadClientHistoryRecord {
+  """
+  This virtual field will be resolved in one of the following ways (in this order):
+   1. Execution of 'labelResolver' set on the FileUploadClientHistoryRecord List config, or
+   2. As an alias to the field set on 'labelField' in the FileUploadClientHistoryRecord List config, or
+   3. As an alias to a 'name' field on the FileUploadClientHistoryRecord List (if one exists), or
+   4. As an alias to the 'id' field on the FileUploadClientHistoryRecord List.
+  """
+  _label_: String
+  clientId: String
+  name: String
+  secret: String
+  isEnabled: Boolean
+  id: ID!
+  v: Int
+  createdAt: String
+  updatedAt: String
+  createdBy: String
+  updatedBy: String
+  deletedAt: String
+  newId: JSON
+  dv: Int
+  sender: JSON
+  history_date: String
+  history_action: FileUploadClientHistoryRecordHistoryActionType
+  history_id: String
+}
+
+input FileUploadClientHistoryRecordWhereInput {
+  AND: [FileUploadClientHistoryRecordWhereInput]
+  OR: [FileUploadClientHistoryRecordWhereInput]
+  clientId: String
+  clientId_not: String
+  clientId_contains: String
+  clientId_not_contains: String
+  clientId_starts_with: String
+  clientId_not_starts_with: String
+  clientId_ends_with: String
+  clientId_not_ends_with: String
+  clientId_i: String
+  clientId_not_i: String
+  clientId_contains_i: String
+  clientId_not_contains_i: String
+  clientId_starts_with_i: String
+  clientId_not_starts_with_i: String
+  clientId_ends_with_i: String
+  clientId_not_ends_with_i: String
+  clientId_in: [String]
+  clientId_not_in: [String]
+  name: String
+  name_not: String
+  name_contains: String
+  name_not_contains: String
+  name_starts_with: String
+  name_not_starts_with: String
+  name_ends_with: String
+  name_not_ends_with: String
+  name_i: String
+  name_not_i: String
+  name_contains_i: String
+  name_not_contains_i: String
+  name_starts_with_i: String
+  name_not_starts_with_i: String
+  name_ends_with_i: String
+  name_not_ends_with_i: String
+  name_in: [String]
+  name_not_in: [String]
+  secret: String
+  secret_not: String
+  secret_contains: String
+  secret_not_contains: String
+  secret_starts_with: String
+  secret_not_starts_with: String
+  secret_ends_with: String
+  secret_not_ends_with: String
+  secret_i: String
+  secret_not_i: String
+  secret_contains_i: String
+  secret_not_contains_i: String
+  secret_starts_with_i: String
+  secret_not_starts_with_i: String
+  secret_ends_with_i: String
+  secret_not_ends_with_i: String
+  secret_in: [String]
+  secret_not_in: [String]
+  isEnabled: Boolean
+  isEnabled_not: Boolean
+  id: ID
+  id_not: ID
+  id_in: [ID]
+  id_not_in: [ID]
+  v: Int
+  v_not: Int
+  v_lt: Int
+  v_lte: Int
+  v_gt: Int
+  v_gte: Int
+  v_in: [Int]
+  v_not_in: [Int]
+  createdAt: String
+  createdAt_not: String
+  createdAt_lt: String
+  createdAt_lte: String
+  createdAt_gt: String
+  createdAt_gte: String
+  createdAt_in: [String]
+  createdAt_not_in: [String]
+  updatedAt: String
+  updatedAt_not: String
+  updatedAt_lt: String
+  updatedAt_lte: String
+  updatedAt_gt: String
+  updatedAt_gte: String
+  updatedAt_in: [String]
+  updatedAt_not_in: [String]
+  createdBy: String
+  createdBy_not: String
+  createdBy_in: [String]
+  createdBy_not_in: [String]
+  updatedBy: String
+  updatedBy_not: String
+  updatedBy_in: [String]
+  updatedBy_not_in: [String]
+  deletedAt: String
+  deletedAt_not: String
+  deletedAt_lt: String
+  deletedAt_lte: String
+  deletedAt_gt: String
+  deletedAt_gte: String
+  deletedAt_in: [String]
+  deletedAt_not_in: [String]
+  newId: JSON
+  newId_not: JSON
+  newId_in: [JSON]
+  newId_not_in: [JSON]
+  dv: Int
+  dv_not: Int
+  dv_lt: Int
+  dv_lte: Int
+  dv_gt: Int
+  dv_gte: Int
+  dv_in: [Int]
+  dv_not_in: [Int]
+  sender: JSON
+  sender_not: JSON
+  sender_in: [JSON]
+  sender_not_in: [JSON]
+  history_date: String
+  history_date_not: String
+  history_date_lt: String
+  history_date_lte: String
+  history_date_gt: String
+  history_date_gte: String
+  history_date_in: [String]
+  history_date_not_in: [String]
+  history_action: FileUploadClientHistoryRecordHistoryActionType
+  history_action_not: FileUploadClientHistoryRecordHistoryActionType
+  history_action_in: [FileUploadClientHistoryRecordHistoryActionType]
+  history_action_not_in: [FileUploadClientHistoryRecordHistoryActionType]
+  history_id: String
+  history_id_not: String
+  history_id_in: [String]
+  history_id_not_in: [String]
+}
+
+input FileUploadClientHistoryRecordWhereUniqueInput {
+  id: ID!
+}
+
+enum SortFileUploadClientHistoryRecordsBy {
+  clientId_ASC
+  clientId_DESC
+  name_ASC
+  name_DESC
+  secret_ASC
+  secret_DESC
+  isEnabled_ASC
+  isEnabled_DESC
+  id_ASC
+  id_DESC
+  v_ASC
+  v_DESC
+  createdAt_ASC
+  createdAt_DESC
+  updatedAt_ASC
+  updatedAt_DESC
+  deletedAt_ASC
+  deletedAt_DESC
+  dv_ASC
+  dv_DESC
+  history_date_ASC
+  history_date_DESC
+  history_action_ASC
+  history_action_DESC
+}
+
+input FileUploadClientHistoryRecordUpdateInput {
+  clientId: String
+  name: String
+  secret: String
+  isEnabled: Boolean
+  v: Int
+  createdAt: String
+  updatedAt: String
+  createdBy: String
+  updatedBy: String
+  deletedAt: String
+  newId: JSON
+  dv: Int
+  sender: JSON
+  history_date: String
+  history_action: FileUploadClientHistoryRecordHistoryActionType
+  history_id: String
+}
+
+input FileUploadClientHistoryRecordsUpdateInput {
+  id: ID!
+  data: FileUploadClientHistoryRecordUpdateInput
+}
+
+input FileUploadClientHistoryRecordCreateInput {
+  clientId: String
+  name: String
+  secret: String
+  isEnabled: Boolean
+  v: Int
+  createdAt: String
+  updatedAt: String
+  createdBy: String
+  updatedBy: String
+  deletedAt: String
+  newId: JSON
+  dv: Int
+  sender: JSON
+  history_date: String
+  history_action: FileUploadClientHistoryRecordHistoryActionType
+  history_id: String
+}
+
+input FileUploadClientHistoryRecordsCreateInput {
+  data: FileUploadClientHistoryRecordCreateInput
+}
+
+""" File upload clients used by the v2 /api/files protocol. When FILE_UPLOAD_CLIENTS_SOURCE=database, enabled rows override FILE_UPLOAD_CONFIG.clients by clientId. 
+"""
+type FileUploadClient {
+  """
+  This virtual field will be resolved in one of the following ways (in this order):
+   1. Execution of 'labelResolver' set on the FileUploadClient List config, or
+   2. As an alias to the field set on 'labelField' in the FileUploadClient List config, or
+   3. As an alias to a 'name' field on the FileUploadClient List (if one exists), or
+   4. As an alias to the 'id' field on the FileUploadClient List.
+  """
+  _label_: String
+
+  """ Public file client id used as meta.fileClientId and as the storage folder name 
+  """
+  clientId: String
+
+  """ Optional human-readable name for the file client """
+  name: String
+
+  """ HS256 signing secret used to sign and verify upload, attach, and download JWTs. Stored as text so it can be read back for signing. 
+  """
+  secret: String
+
+  """ When false, this row is ignored and the env FILE_UPLOAD_CONFIG client for the same id stays in effect 
+  """
+  isEnabled: Boolean
+  id: ID!
+  v: Int
+  createdAt: String
+  updatedAt: String
+
+  """ Identifies a user, which has created this record. It is a technical connection, that can represent real users, as well as automated systems (bots, scripts). This field should not participate in business logic. 
+  """
+  createdBy: User
+
+  """ Identifies a user, which has updated this record. It is a technical connection, that can represent real users, as well as automated systems (bots, scripts). This field should not participate in business logic. 
+  """
+  updatedBy: User
+  deletedAt: String
+  newId: String
+
+  """ Data structure Version """
+  dv: Int
+
+  """ Client-side device identification used for the anti-fraud detection. Example `{ "dv":1, "fingerprint":"VaxSw2aXZa"}`. Where the `fingerprint` should be the same for the same devices and it's not linked to the user ID. It's the device ID like browser / mobile application / remote system 
+  """
+  sender: SenderField
+}
+
+input FileUploadClientWhereInput {
+  AND: [FileUploadClientWhereInput]
+  OR: [FileUploadClientWhereInput]
+  clientId: String
+  clientId_not: String
+  clientId_contains: String
+  clientId_not_contains: String
+  clientId_starts_with: String
+  clientId_not_starts_with: String
+  clientId_ends_with: String
+  clientId_not_ends_with: String
+  clientId_i: String
+  clientId_not_i: String
+  clientId_contains_i: String
+  clientId_not_contains_i: String
+  clientId_starts_with_i: String
+  clientId_not_starts_with_i: String
+  clientId_ends_with_i: String
+  clientId_not_ends_with_i: String
+  clientId_in: [String]
+  clientId_not_in: [String]
+  name: String
+  name_not: String
+  name_contains: String
+  name_not_contains: String
+  name_starts_with: String
+  name_not_starts_with: String
+  name_ends_with: String
+  name_not_ends_with: String
+  name_i: String
+  name_not_i: String
+  name_contains_i: String
+  name_not_contains_i: String
+  name_starts_with_i: String
+  name_not_starts_with_i: String
+  name_ends_with_i: String
+  name_not_ends_with_i: String
+  name_in: [String]
+  name_not_in: [String]
+  secret: String
+  secret_not: String
+  secret_contains: String
+  secret_not_contains: String
+  secret_starts_with: String
+  secret_not_starts_with: String
+  secret_ends_with: String
+  secret_not_ends_with: String
+  secret_i: String
+  secret_not_i: String
+  secret_contains_i: String
+  secret_not_contains_i: String
+  secret_starts_with_i: String
+  secret_not_starts_with_i: String
+  secret_ends_with_i: String
+  secret_not_ends_with_i: String
+  secret_in: [String]
+  secret_not_in: [String]
+  isEnabled: Boolean
+  isEnabled_not: Boolean
+  id: ID
+  id_not: ID
+  id_in: [ID]
+  id_not_in: [ID]
+  v: Int
+  v_not: Int
+  v_lt: Int
+  v_lte: Int
+  v_gt: Int
+  v_gte: Int
+  v_in: [Int]
+  v_not_in: [Int]
+  createdAt: String
+  createdAt_not: String
+  createdAt_lt: String
+  createdAt_lte: String
+  createdAt_gt: String
+  createdAt_gte: String
+  createdAt_in: [String]
+  createdAt_not_in: [String]
+  updatedAt: String
+  updatedAt_not: String
+  updatedAt_lt: String
+  updatedAt_lte: String
+  updatedAt_gt: String
+  updatedAt_gte: String
+  updatedAt_in: [String]
+  updatedAt_not_in: [String]
+  createdBy: UserWhereInput
+  createdBy_is_null: Boolean
+  updatedBy: UserWhereInput
+  updatedBy_is_null: Boolean
+  deletedAt: String
+  deletedAt_not: String
+  deletedAt_lt: String
+  deletedAt_lte: String
+  deletedAt_gt: String
+  deletedAt_gte: String
+  deletedAt_in: [String]
+  deletedAt_not_in: [String]
+  newId: String
+  newId_not: String
+  newId_in: [String]
+  newId_not_in: [String]
+  dv: Int
+  dv_not: Int
+  dv_lt: Int
+  dv_lte: Int
+  dv_gt: Int
+  dv_gte: Int
+  dv_in: [Int]
+  dv_not_in: [Int]
+  sender: SenderFieldInput
+  sender_not: SenderFieldInput
+  sender_in: [SenderFieldInput]
+  sender_not_in: [SenderFieldInput]
+}
+
+input FileUploadClientWhereUniqueInput {
+  id: ID!
+}
+
+enum SortFileUploadClientsBy {
+  clientId_ASC
+  clientId_DESC
+  name_ASC
+  name_DESC
+  secret_ASC
+  secret_DESC
+  isEnabled_ASC
+  isEnabled_DESC
+  id_ASC
+  id_DESC
+  v_ASC
+  v_DESC
+  createdAt_ASC
+  createdAt_DESC
+  updatedAt_ASC
+  updatedAt_DESC
+  createdBy_ASC
+  createdBy_DESC
+  updatedBy_ASC
+  updatedBy_DESC
+  deletedAt_ASC
+  deletedAt_DESC
+  dv_ASC
+  dv_DESC
+}
+
+input FileUploadClientUpdateInput {
+  clientId: String
+  name: String
+  secret: String
+  isEnabled: Boolean
+  v: Int
+  createdAt: String
+  updatedAt: String
+  createdBy: UserRelateToOneInput
+  updatedBy: UserRelateToOneInput
+  deletedAt: String
+  newId: String
+  dv: Int
+  sender: SenderFieldInput
+}
+
+input FileUploadClientsUpdateInput {
+  id: ID!
+  data: FileUploadClientUpdateInput
+}
+
+input FileUploadClientCreateInput {
+  clientId: String
+  name: String
+  secret: String
+  isEnabled: Boolean
+  v: Int
+  createdAt: String
+  updatedAt: String
+  createdBy: UserRelateToOneInput
+  updatedBy: UserRelateToOneInput
+  deletedAt: String
+  newId: String
+  dv: Int
+  sender: SenderFieldInput
+}
+
+input FileUploadClientsCreateInput {
+  data: FileUploadClientCreateInput
+}
+
 """
 The `JSON` scalar type represents JSON values as specified by [ECMA-404](http://www.ecma-international.org/publications/files/ECMA-ST/ECMA-404.pdf).
 """
@@ -102594,6 +103082,34 @@ type Query {
   """ Retrieve the meta-data for the FileRecord list. """
   _FileRecordsMeta: _ListMeta
 
+  """ Search for all FileUploadClientHistoryRecord items which match the where clause. 
+  """
+  allFileUploadClientHistoryRecords(where: FileUploadClientHistoryRecordWhereInput, search: String, sortBy: [SortFileUploadClientHistoryRecordsBy!], orderBy: String, first: Int, skip: Int): [FileUploadClientHistoryRecord]
+
+  """ Search for the FileUploadClientHistoryRecord item with the matching ID. 
+  """
+  FileUploadClientHistoryRecord(where: FileUploadClientHistoryRecordWhereUniqueInput!): FileUploadClientHistoryRecord
+
+  """ Perform a meta-query on all FileUploadClientHistoryRecord items which match the where clause. 
+  """
+  _allFileUploadClientHistoryRecordsMeta(where: FileUploadClientHistoryRecordWhereInput, search: String, sortBy: [SortFileUploadClientHistoryRecordsBy!], orderBy: String, first: Int, skip: Int): _QueryMeta
+
+  """ Retrieve the meta-data for the FileUploadClientHistoryRecord list. """
+  _FileUploadClientHistoryRecordsMeta: _ListMeta
+
+  """ Search for all FileUploadClient items which match the where clause. """
+  allFileUploadClients(where: FileUploadClientWhereInput, search: String, sortBy: [SortFileUploadClientsBy!], orderBy: String, first: Int, skip: Int): [FileUploadClient]
+
+  """ Search for the FileUploadClient item with the matching ID. """
+  FileUploadClient(where: FileUploadClientWhereUniqueInput!): FileUploadClient
+
+  """ Perform a meta-query on all FileUploadClient items which match the where clause. 
+  """
+  _allFileUploadClientsMeta(where: FileUploadClientWhereInput, search: String, sortBy: [SortFileUploadClientsBy!], orderBy: String, first: Int, skip: Int): _QueryMeta
+
+  """ Retrieve the meta-data for the FileUploadClient list. """
+  _FileUploadClientsMeta: _ListMeta
+
   """ Retrieve the meta-data for all lists. """
   _ksListsMeta(where: _ksListsMetaInput): [_ListMeta]
 
@@ -108668,6 +109184,42 @@ type Mutation {
 
   """ Delete multiple FileRecord items by ID. """
   deleteFileRecords(ids: [ID!]): [FileRecord]
+
+  """ Create a single FileUploadClientHistoryRecord item. """
+  createFileUploadClientHistoryRecord(data: FileUploadClientHistoryRecordCreateInput): FileUploadClientHistoryRecord
+
+  """ Create multiple FileUploadClientHistoryRecord items. """
+  createFileUploadClientHistoryRecords(data: [FileUploadClientHistoryRecordsCreateInput]): [FileUploadClientHistoryRecord]
+
+  """ Update a single FileUploadClientHistoryRecord item by ID. """
+  updateFileUploadClientHistoryRecord(id: ID!, data: FileUploadClientHistoryRecordUpdateInput): FileUploadClientHistoryRecord
+
+  """ Update multiple FileUploadClientHistoryRecord items by ID. """
+  updateFileUploadClientHistoryRecords(data: [FileUploadClientHistoryRecordsUpdateInput]): [FileUploadClientHistoryRecord]
+
+  """ Delete a single FileUploadClientHistoryRecord item by ID. """
+  deleteFileUploadClientHistoryRecord(id: ID!): FileUploadClientHistoryRecord
+
+  """ Delete multiple FileUploadClientHistoryRecord items by ID. """
+  deleteFileUploadClientHistoryRecords(ids: [ID!]): [FileUploadClientHistoryRecord]
+
+  """ Create a single FileUploadClient item. """
+  createFileUploadClient(data: FileUploadClientCreateInput): FileUploadClient
+
+  """ Create multiple FileUploadClient items. """
+  createFileUploadClients(data: [FileUploadClientsCreateInput]): [FileUploadClient]
+
+  """ Update a single FileUploadClient item by ID. """
+  updateFileUploadClient(id: ID!, data: FileUploadClientUpdateInput): FileUploadClient
+
+  """ Update multiple FileUploadClient items by ID. """
+  updateFileUploadClients(data: [FileUploadClientsUpdateInput]): [FileUploadClient]
+
+  """ Delete a single FileUploadClient item by ID. """
+  deleteFileUploadClient(id: ID!): FileUploadClient
+
+  """ Delete multiple FileUploadClient items by ID. """
+  deleteFileUploadClients(ids: [ID!]): [FileUploadClient]
   _internalScheduleTaskByName(data: _internalScheduleTaskByNameInput!): _internalScheduleTaskByNameOutput
 
   """
