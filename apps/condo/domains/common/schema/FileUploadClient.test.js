@@ -6,20 +6,17 @@ const FormData = require('form-data')
 const jwt = require('jsonwebtoken')
 
 const conf = require('@open-condo/config')
-const {
-    clearAppClientsCache,
-    getAppClients,
-} = require('@open-condo/files/appClients')
+const { clearAppClientsCache } = require('@open-condo/files/appClients')
 const {
     FileUploadClient,
     createTestFileUploadClient,
     updateTestFileUploadClient,
 } = require('@open-condo/files/schema/utils/testSchema')
 const { fetch } = require('@open-condo/keystone/fetch')
-const { getSchemaCtx } = require('@open-condo/keystone/schema')
 const {
     makeClient,
     makeLoggedInAdminClient,
+    setFakeClientMode,
     expectToThrowAuthenticationErrorToObj,
     expectToThrowAuthenticationErrorToObjects,
     expectToThrowAccessDeniedErrorToObj,
@@ -34,11 +31,10 @@ const {
     makeClientWithSupportUser,
 } = require('@condo/domains/user/utils/testSchema')
 
-const TEST_FILE = path.resolve(conf['PROJECT_ROOT'], 'apps/condo/domains/common/test-assets/dino.png')
-const PREV_SOURCE = process.env.FILE_UPLOAD_CLIENTS_SOURCE
-const DV_AND_SENDER = { dv: 1, sender: { dv: 1, fingerprint: 'test-runner' } }
-
 describe('FileUploadClient', () => {
+    jest.setTimeout(120000)
+    setFakeClientMode(require('@app/condo/index'))
+
     let admin
     let support
     let user
@@ -49,15 +45,6 @@ describe('FileUploadClient', () => {
         support = await makeClientWithSupportUser()
         user = await makeClientWithNewRegisteredAndLoggedInUser()
         anonymous = await makeClient()
-    })
-
-    afterEach(async () => {
-        if (PREV_SOURCE === undefined) {
-            delete process.env.FILE_UPLOAD_CLIENTS_SOURCE
-        } else {
-            process.env.FILE_UPLOAD_CLIENTS_SOURCE = PREV_SOURCE
-        }
-        await clearAppClientsCache()
     })
 
     describe('CRUD', () => {
@@ -203,13 +190,23 @@ describe('FileUploadClient', () => {
     })
 
     describe('FILE_UPLOAD_CLIENTS_SOURCE=database', () => {
+        const PREV_SOURCE = process.env.FILE_UPLOAD_CLIENTS_SOURCE
         let filestream
         let serverUrl
         let envClientId
         let envSecret
 
+        function restoreSource () {
+            if (PREV_SOURCE === undefined) {
+                delete process.env.FILE_UPLOAD_CLIENTS_SOURCE
+            } else {
+                process.env.FILE_UPLOAD_CLIENTS_SOURCE = PREV_SOURCE
+            }
+        }
+
         beforeAll(async () => {
-            filestream = fs.readFileSync(TEST_FILE)
+            process.env.FILE_UPLOAD_CLIENTS_SOURCE = 'database'
+            filestream = fs.readFileSync(path.resolve(conf['PROJECT_ROOT'], 'apps/condo/domains/common/test-assets/dino.png'))
             const client = await makeClient()
             serverUrl = `${client.serverUrl}/api/files/upload`
             const envClients = JSON.parse(conf['FILE_UPLOAD_CONFIG']).clients
@@ -217,14 +214,24 @@ describe('FileUploadClient', () => {
             envSecret = envClients[envClientId].secret
         })
 
+        afterEach(async () => {
+            try {
+                await clearAppClientsCache()
+            } finally {
+                restoreSource()
+            }
+        })
+
         async function uploadWithClientId (fileClientId) {
+            process.env.FILE_UPLOAD_CLIENTS_SOURCE = 'database'
             const form = new FormData()
             form.append('file', filestream, 'dino.png')
             form.append('meta', JSON.stringify({
                 user: { id: admin.user.id },
                 fileClientId,
                 modelNames: ['Ticket'],
-                ...DV_AND_SENDER,
+                dv: 1,
+                sender: { dv: 1, fingerprint: 'test-runner' },
             }))
             return fetch(serverUrl, {
                 method: 'POST',
@@ -233,10 +240,14 @@ describe('FileUploadClient', () => {
             })
         }
 
-        test('db secret overrides env for same clientId', async () => {
-            process.env.FILE_UPLOAD_CLIENTS_SOURCE = 'database'
-            await clearAppClientsCache()
+        async function signatureFor (fileClientId) {
+            const uploadResponse = await uploadWithClientId(fileClientId)
+            expect(uploadResponse.status).toEqual(200)
+            const body = await uploadResponse.json()
+            return body.data.files[0].signature
+        }
 
+        test('db secret overrides env for same clientId', async () => {
             const existing = await FileUploadClient.getAll(admin, {
                 clientId: envClientId,
                 deletedAt: null,
@@ -247,54 +258,46 @@ describe('FileUploadClient', () => {
                 })
             }
 
-            const { keystone } = await getSchemaCtx('FileUploadClient')
-            await getAppClients({ keystone })
+            const before = await signatureFor(envClientId)
+            expect(() => jwt.verify(before, envSecret, { algorithms: ['HS256'] })).not.toThrow()
 
             const dbSecret = faker.random.alphaNumeric(24)
-            await createTestFileUploadClient(admin, {
+            const [created] = await createTestFileUploadClient(admin, {
                 clientId: envClientId,
                 secret: dbSecret,
                 isEnabled: true,
             })
 
-            const clients = await getAppClients({ keystone })
-            expect(clients[envClientId].secret).toEqual(dbSecret)
+            const after = await signatureFor(envClientId)
+            expect(() => jwt.verify(after, dbSecret, { algorithms: ['HS256'] })).not.toThrow()
+            expect(() => jwt.verify(after, envSecret, { algorithms: ['HS256'] })).toThrow()
 
-            const uploadResponse = await uploadWithClientId(envClientId)
-            expect(uploadResponse.status).toEqual(200)
-            const body = await uploadResponse.json()
-            const signature = body.data.files[0].signature
-
-            expect(() => jwt.verify(signature, dbSecret, { algorithms: ['HS256'] })).not.toThrow()
-            expect(() => jwt.verify(signature, envSecret, { algorithms: ['HS256'] })).toThrow()
+            await updateTestFileUploadClient(admin, created.id, {
+                deletedAt: new Date().toISOString(),
+            })
         })
 
         test('db-only clientId is accepted', async () => {
-            process.env.FILE_UPLOAD_CLIENTS_SOURCE = 'database'
-            await clearAppClientsCache()
-
-            const { keystone } = await getSchemaCtx('FileUploadClient')
-            await getAppClients({ keystone })
-
             const dbOnlyId = `dbonly${faker.random.alphaNumeric(8)}`
             const dbSecret = faker.random.alphaNumeric(24)
-            await createTestFileUploadClient(admin, {
+            const primed = await uploadWithClientId(dbOnlyId)
+            expect(primed.status).not.toEqual(200)
+
+            const [created] = await createTestFileUploadClient(admin, {
                 clientId: dbOnlyId,
                 secret: dbSecret,
                 isEnabled: true,
             })
 
-            const uploadResponse = await uploadWithClientId(dbOnlyId)
-            expect(uploadResponse.status).toEqual(200)
-            const body = await uploadResponse.json()
-            const signature = body.data.files[0].signature
+            const signature = await signatureFor(dbOnlyId)
             expect(() => jwt.verify(signature, dbSecret, { algorithms: ['HS256'] })).not.toThrow()
+
+            await updateTestFileUploadClient(admin, created.id, {
+                deletedAt: new Date().toISOString(),
+            })
         })
 
         test('disabled db row keeps env secret', async () => {
-            process.env.FILE_UPLOAD_CLIENTS_SOURCE = 'database'
-            await clearAppClientsCache()
-
             const dbSecret = faker.random.alphaNumeric(24)
             const existing = await FileUploadClient.getAll(admin, {
                 clientId: envClientId,
@@ -313,12 +316,13 @@ describe('FileUploadClient', () => {
                 rowId = row.id
             }
 
-            const { keystone } = await getSchemaCtx('FileUploadClient')
-            await getAppClients({ keystone })
+            const enabledSignature = await signatureFor(envClientId)
+            expect(() => jwt.verify(enabledSignature, envSecret, { algorithms: ['HS256'] })).toThrow()
+
             await updateTestFileUploadClient(admin, rowId, { isEnabled: false })
 
-            const clients = await getAppClients({ keystone })
-            expect(clients[envClientId].secret).toEqual(envSecret)
+            const disabledSignature = await signatureFor(envClientId)
+            expect(() => jwt.verify(disabledSignature, envSecret, { algorithms: ['HS256'] })).not.toThrow()
         })
     })
 })
