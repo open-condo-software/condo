@@ -102,10 +102,19 @@ let GET_ORGANIZATION_EMPLOYEE_QUERY = gql`
 `
 
 const ACTIVE_EMPLOYEE_COOKIE_NAME = 'organizationLinkId'
+const UUID_REGEXP = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+const isValidEmployeeId = (value: unknown): value is string => (
+    typeof value === 'string' && UUID_REGEXP.test(value)
+)
 
 const setCookieEmployeeId = (value) => {
     if (typeof window !== 'undefined') {
-        cookie.set(ACTIVE_EMPLOYEE_COOKIE_NAME, value, { expires: 365 })
+        if (isValidEmployeeId(value)) {
+            cookie.set(ACTIVE_EMPLOYEE_COOKIE_NAME, value, { expires: 365 })
+        } else {
+            cookie.remove(ACTIVE_EMPLOYEE_COOKIE_NAME)
+        }
     }
 }
 
@@ -119,7 +128,8 @@ const getCookieEmployeeId = () => {
     let state = null
     if (typeof window !== 'undefined') {
         try {
-            state = cookie.get(ACTIVE_EMPLOYEE_COOKIE_NAME) || null
+            const cookieValue = cookie.get(ACTIVE_EMPLOYEE_COOKIE_NAME)
+            state = isValidEmployeeId(cookieValue) ? cookieValue : null
         } catch (e) {
             console.error('Failed to get employee id from cookie', e)
             state = null
@@ -130,7 +140,8 @@ const getCookieEmployeeId = () => {
 
 const extractReqEmployeeId = (req) => {
     try {
-        return nextCookie({ req }).organizationLinkId || null
+        const cookieValue = nextCookie({ req }).organizationLinkId
+        return isValidEmployeeId(cookieValue) ? cookieValue : null
     } catch (e) {
         return null
     }
@@ -319,7 +330,7 @@ const OrganizationProvider: React.FC<React.PropsWithChildren<OrganizationProvide
 }) => {
     const { user, isLoading: userLoading } = useAuth()
     const { employeeId } = useInitialEmployeeId()
-    const [activeEmployeeId, setActiveEmployeeId] = useState<string | null>(employeeId)
+    const [activeEmployeeId, setActiveEmployeeId] = useState<string | null>(isValidEmployeeId(employeeId) ? employeeId : null)
 
     const onError = useCallback((error) => {
         // NOTE: In case, when organization from cookie left from old user, and we don't have access to it
@@ -338,7 +349,7 @@ const OrganizationProvider: React.FC<React.PropsWithChildren<OrganizationProvide
             userId: user?.id || null,
             employeeId: activeEmployeeId,
         },
-        skip: userLoading || !user || !user.id || !activeEmployeeId,
+        skip: userLoading || !user || !user.id || !isValidEmployeeId(activeEmployeeId),
         onError,
     })
 
@@ -347,11 +358,11 @@ const OrganizationProvider: React.FC<React.PropsWithChildren<OrganizationProvide
     const [activeEmployee, setActiveEmployee] = useState(get(data, ['employees', 0]) || null)
 
     const handleSelectEmployee: OrganizationContextType['selectEmployee'] = useCallback((employeeId) => {
-        if (employeeId) {
+        if (isValidEmployeeId(employeeId)) {
             setActiveEmployeeId(employeeId)
             return refetch({ employeeId })
         } else {
-            setCookieEmployeeId('')
+            removeCookieEmployeeId()
             setActiveEmployeeId(null)
             setActiveEmployee(null)
             return Promise.resolve()

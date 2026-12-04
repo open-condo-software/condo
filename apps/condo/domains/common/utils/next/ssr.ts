@@ -3,6 +3,7 @@
 import { getCookie } from 'cookies-next'
 import { NextPageContext } from 'next'
 import { createContext, useContext } from 'react'
+import { validate as isUUID } from 'uuid'
 
 import { extractApolloState } from '@open-condo/apollo'
 
@@ -36,9 +37,14 @@ const DEFAULT_COOKIES_VALUES: SSRCookiesContextType =
 
 export function extractVitalCookies<PropsType> (req: SSRRequest, res: SSRResponse, pageParams: SSRResult<PropsType>): SSRResult<PropsType> {
     const cookies: SSRCookiesContextType = Object.assign({},
-        ...VITAL_COOKIES.map(key => ({
-            [key]: getCookie(key, { req, res }) || null,
-        }))
+        ...VITAL_COOKIES.map(key => {
+            const rawValue = getCookie(key, { req, res }) || null
+            const value = key === 'organizationLinkId'
+                ? (typeof rawValue === 'string' && isUUID(rawValue) ? rawValue : null)
+                : rawValue
+
+            return { [key]: value }
+        })
     )
 
     if (pageParams?.props) {

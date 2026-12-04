@@ -8,6 +8,7 @@ import {
 import { getCookie, setCookie, deleteCookie } from 'cookies-next'
 import get from 'lodash/get'
 import { NextPageContext } from 'next'
+import { validate as isUUID } from 'uuid'
 
 
 export const ACTIVE_EMPLOYEE_COOKIE_NAME = 'organizationLinkId'
@@ -25,7 +26,8 @@ type PrefetchOrganizationEmployeeReturnType = Promise<{
 export async function prefetchOrganizationEmployee (args: PrefetchOrganizationEmployeeArgs): PrefetchOrganizationEmployeeReturnType {
     const { apolloClient, context, userId } = args
 
-    const activeEmployeeId = getCookie(ACTIVE_EMPLOYEE_COOKIE_NAME, { req: context?.req, res: context?.res }) || null
+    const cookieEmployeeId = getCookie(ACTIVE_EMPLOYEE_COOKIE_NAME, { req: context?.req, res: context?.res })
+    const activeEmployeeId = typeof cookieEmployeeId === 'string' && isUUID(cookieEmployeeId) ? cookieEmployeeId : null
 
     if (activeEmployeeId) {
         const response = await apolloClient.query<GetActiveOrganizationEmployeeQuery, GetActiveOrganizationEmployeeQueryVariables>({
