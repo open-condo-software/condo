@@ -10,6 +10,7 @@ const { get } = require('lodash')
 const XLSX = require('xlsx')
 
 const conf = require('@open-condo/config')
+const { graphqlCtx } = require('@open-condo/keystone/KSv5v6/utils/graphqlCtx')
 const {
     setFakeClientMode, makeLoggedInAdminClient,
 } = require('@open-condo/keystone/test.utils')
@@ -24,7 +25,7 @@ const {
 const { EXCEL_FILE_META } = require('@condo/domains/common/utils/createExportFile')
 const { readXlsx, getTmpFile, downloadFile } = require('@condo/domains/common/utils/testSchema/file')
 const { IMPORT_CONDO_METER_READING_SOURCE_ID, COLD_WATER_METER_RESOURCE_ID } = require('@condo/domains/meter/constants/constants')
-const { importMeters, createUpload } = require('@condo/domains/meter/tasks/importMeters')
+const { importMeters: _importMeters, createUpload } = require('@condo/domains/meter/tasks/importMeters')
 const { TEST_ADDRESS, TEST_ADDRESS_META } = require('@condo/domains/meter/tasks/mock-files/meter-import-example-excel-date-type-en-xlsx')
 const { MeterReadingsImportTask, MeterReading, Meter } = require('@condo/domains/meter/utils/serverSchema')
 const { createTestMeter, MeterResource } = require('@condo/domains/meter/utils/testSchema')
@@ -37,6 +38,14 @@ jest.mock('@condo/domains/meter/tasks/index')
 
 const { keystone } = index
 const dvAndSender = { dv: 1, sender: { dv: 1, fingerprint: faker.datatype.uuid() } }
+
+// Import is a mutation-equivalent flow: it reads rows right after they were written to the
+// writable database. Mutation context routes its SELECTs to the writable pool
+// (see DATABASE_ROUTING_RULES) and avoids read-after-write races on a replication lag
+const importMeters = (taskId, rowsLimit) => graphqlCtx.run(
+    { gqlOperationType: 'mutation', gqlOperationName: 'importMeters' },
+    () => _importMeters(taskId, rowsLimit)
+)
 
 
 const MOCK_FOLDER = 'mock-files'

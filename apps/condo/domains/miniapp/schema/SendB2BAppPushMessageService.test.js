@@ -53,6 +53,17 @@ describe('SendB2BAppPushMessageService', () => {
         b2bApp = app
     })
 
+    // Reads can hit a replica with lag right after the message was created: poll until it is visible
+    const waitForMessage = async (client, id) => {
+        let message
+        await waitFor(async () => {
+            message = await Message.getOne(client, { id })
+            expect(message).toBeDefined()
+            expect(message.meta).toBeDefined()
+        })
+        return message
+    }
+
     describe('Access', () => {
         describe('Service user', () => {
             test('can execute', async () => {
@@ -273,7 +284,7 @@ describe('SendB2BAppPushMessageService', () => {
                     },
                 })
 
-                const message = await Message.getOne(staffClient, { id: result.id })
+                const message = await waitForMessage(staffClient, result.id)
                 const expectedUrl = `${conf.SERVER_URL}/miniapps/${b2bApp.id}`
 
                 expect(message.meta.data.url).toEqual(expectedUrl)
@@ -290,7 +301,7 @@ describe('SendB2BAppPushMessageService', () => {
                     },
                 })
 
-                const message = await Message.getOne(staffClient, { id: result.id })
+                const message = await waitForMessage(staffClient, result.id)
 
                 expect(message.meta.data?.url).toBeUndefined()
                 expect(MESSAGE_TYPES_REQUIRING_URL).not.toContain(B2B_APP_MESSAGE_PUSH_TYPE)
@@ -310,7 +321,7 @@ describe('SendB2BAppPushMessageService', () => {
                         },
                     })
 
-                    const message = await Message.getOne(staffClient, { id: result.id })
+                    const message = await waitForMessage(staffClient, result.id)
                     const expectedEncodedContext = encodeURIComponent(appInitialContext)
                     const expectedUrl = `${conf.SERVER_URL}/miniapps/${b2bApp.id}#${expectedEncodedContext}`
 
@@ -331,7 +342,7 @@ describe('SendB2BAppPushMessageService', () => {
                         },
                     })
 
-                    const message = await Message.getOne(staffClient, { id: result.id })
+                    const message = await waitForMessage(staffClient, result.id)
                     const expectedEncodedContext = encodeURIComponent(appInitialContext)
                     const expectedUrl = `${conf.SERVER_URL}/miniapps/${b2bApp.id}#${expectedEncodedContext}`
 
@@ -353,7 +364,7 @@ describe('SendB2BAppPushMessageService', () => {
                         },
                     })
 
-                    const message = await Message.getOne(staffClient, { id: result.id })
+                    const message = await waitForMessage(staffClient, result.id)
                     const expectedEncodedContext = encodeURIComponent(appInitialContext)
                     const expectedUrl = `${conf.SERVER_URL}/miniapps/${b2bApp.id}#${expectedEncodedContext}`
 
@@ -372,7 +383,7 @@ describe('SendB2BAppPushMessageService', () => {
                         },
                     })
 
-                    const message = await Message.getOne(staffClient, { id: result.id })
+                    const message = await waitForMessage(staffClient, result.id)
                     const expectedUrl = `${conf.SERVER_URL}/miniapps/${b2bApp.id}`
 
                     expect(message.meta.data.url).toEqual(expectedUrl)
@@ -390,7 +401,7 @@ describe('SendB2BAppPushMessageService', () => {
                         },
                     })
 
-                    const message = await Message.getOne(staffClient, { id: result.id })
+                    const message = await waitForMessage(staffClient, result.id)
                     const expectedUrl = `${conf.SERVER_URL}/miniapps/${b2bApp.id}`
 
                     expect(message.meta.data.url).toEqual(expectedUrl)
@@ -410,7 +421,7 @@ describe('SendB2BAppPushMessageService', () => {
                         },
                     })
 
-                    const message = await Message.getOne(staffClient, { id: result.id })
+                    const message = await waitForMessage(staffClient, result.id)
                     const expectedEncodedContext = encodeURIComponent(appInitialContext)
                     const expectedUrl = `${conf.SERVER_URL}/miniapps/${b2bApp.id}#${expectedEncodedContext}`
 
@@ -447,7 +458,7 @@ describe('SendB2BAppPushMessageService', () => {
                 const expectedUrl = `${conf.SERVER_URL}/miniapps/${b2bApp.id}#${encodeURIComponent(appInitialContext)}`
 
                 await waitFor(async () => {
-                    const message = await Message.getOne(staffClient, { id: result.id })
+                    const message = await waitForMessage(staffClient, result.id)
                     expect(message.meta.data.url).toEqual(expectedUrl)
                 })
                 expect(result.id).toMatch(UUID_RE)

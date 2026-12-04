@@ -6,6 +6,7 @@ const get = require('lodash/get')
 const conf = require('@open-condo/config')
 
 const { _internalGetExecutionContextAsyncLocalStorage } = require('./executionContext')
+const { graphqlCtx } = require('./KSv5v6/utils/graphqlCtx')
 const { getKVClient, getKVPrefix, checkMinimalKVDataVersion } = require('./kv')
 const { getLogger } = require('./logging')
 const { gauge } = require('./metrics')
@@ -93,8 +94,15 @@ function createTask (name, fn, queue = DEFAULT_QUEUE_NAME, opts = {}) {
     if (get(opts, 'priority')) throw new Error('Deprecated task parameter priority. Please don\'t use it. You can change task running priority via queue property')
 
     if (TASKS.has(name)) throw new Error(`Task with name ${name} is already registered`)
-    TASKS.set(name, fn)
-    return createTaskWrapper(name, fn, queue, opts)
+    // Tasks are mutation-equivalents: they usually read entities right after they were written
+    // to the writable database before the task was queued. Marking their execution context
+    // as a mutation routes all task SELECTs to the writable pool (see DATABASE_ROUTING_RULES)
+    // and prevents read-after-write races against a replication lag
+    const taskFn = function (...args) {
+        return graphqlCtx.run({ gqlOperationType: 'mutation', gqlOperationName: name }, () => fn.apply(this, args))
+    }
+    TASKS.set(name, taskFn)
+    return createTaskWrapper(name, taskFn, queue, opts)
 }
 
 /**
