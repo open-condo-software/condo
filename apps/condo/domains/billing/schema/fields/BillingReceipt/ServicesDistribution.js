@@ -187,12 +187,6 @@ const SERVICES_DISTRIBUTION_FIELD = {
         const services = receipt.services
         if (!Array.isArray(services) || services.length === 0) return []
 
-        try {
-            if (getInvalidServicesError(receipt)) return []
-        } catch {
-            return []
-        }
-
         let config
         try {
             config = await featureToggleManager.getFeatureValue(context, BILLING_RECEIPT_SERVICE_CATEGORIES, null)
