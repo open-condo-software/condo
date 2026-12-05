@@ -24,13 +24,16 @@ const DEFAULT_USER_HOUR_QUOTA = 100
 const fileMetaSymbol = Symbol.for('fileMeta')
 const logger = getLogger('file-utils')
 
+const FileClientIdSchema = z.string().regex(/^[a-zA-Z0-9-]+$/)
+const FILE_CLIENT_SECRET_MAX_LENGTH = 512
+
 const AppClientSchema = z.object({
     name: z.string().min(3).optional(),
-    secret: z.string().min(8),
+    secret: z.string().min(8).max(FILE_CLIENT_SECRET_MAX_LENGTH),
 }).strict()
 
 const AppClientsSchema = z.record(
-    z.string().regex(/^[a-zA-Z0-9-]+$/),
+    FileClientIdSchema,
     AppClientSchema
 )
 
@@ -718,6 +721,10 @@ module.exports = {
 
     processFileUpload,
     processFileAttach,
+
+    FileClientIdSchema,
+    AppClientSchema,
+    FILE_CLIENT_SECRET_MAX_LENGTH,
 
     __test__: {
         MetaSchema,

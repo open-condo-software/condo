@@ -3,6 +3,11 @@ const get = require('lodash/get')
 const omit = require('lodash/omit')
 
 const conf = require('@open-condo/config')
+const {
+    getAppClients,
+    getClientsSource,
+    SOURCE_DATABASE,
+} = require('@open-condo/files/appClients')
 const { attachFileFromServer } = require('@open-condo/files/server')
 const { validateFileUploadSignature } = require('@open-condo/files/utils')
 const { GQLError, GQLErrorCode: { INTERNAL_ERROR, BAD_USER_INPUT, FORBIDDEN } } = require('@open-condo/keystone/errors')
@@ -48,7 +53,14 @@ class CustomFile extends FileWithUTF8Name.implementation {
         this._fileSecret = conf['FILE_SECRET']
         this._fileClientId = conf['FILE_CLIENT_ID']
         this._strictMode = conf['FILE_UPLOAD_STRICT_MODE'] || false
-        this._appClients = conf['FILE_UPLOAD_CONFIG'] ? get(JSON.parse(conf['FILE_UPLOAD_CONFIG']), 'clients', {}) : {}
+    }
+
+    _hasLocalFileClients () {
+        return Boolean(conf['FILE_UPLOAD_CONFIG']) || getClientsSource() === SOURCE_DATABASE
+    }
+
+    _getAppClients () {
+        return getAppClients()
     }
 
     _getFileNewFlowKey (listKey, context) {
@@ -63,8 +75,9 @@ class CustomFile extends FileWithUTF8Name.implementation {
             return conf.FILE_SERVICE_URL
         }
 
-        // Apps without local FileMiddleware attach to condo over HTTP (signature-only)
-        if (!conf['FILE_UPLOAD_CONFIG'] && conf.CONDO_DOMAIN) {
+        // Apps without local file clients attach to condo over HTTP (signature-only).
+        // Database mode counts as local even when FILE_UPLOAD_CONFIG is unset.
+        if (!this._hasLocalFileClients() && conf.CONDO_DOMAIN) {
             return conf.CONDO_DOMAIN
         }
 
@@ -72,7 +85,7 @@ class CustomFile extends FileWithUTF8Name.implementation {
         return process.env.SERVER_URL || conf.SERVER_URL
     }
 
-    _getSecretForSignature (signature) {
+    async _getSecretForSignature (signature) {
         try {
             // Upload signature payload: { id, fileClientId, ... } (flattened from fileMeta.meta)
             // Attach result signature payload: { id, recordId, ..., meta: { fileClientId, ... } } (full fileMeta)
@@ -81,7 +94,8 @@ class CustomFile extends FileWithUTF8Name.implementation {
             // nosemgrep: javascript.jsonwebtoken.security.audit.jwt-decode-without-verify.jwt-decode-without-verify
             const decoded = jwt.decode(signature)
             const fileClientId = decoded?.fileClientId || decoded?.meta?.fileClientId
-            const clientSecret = fileClientId && this._appClients[fileClientId]?.secret
+            const appClients = await this._getAppClients()
+            const clientSecret = fileClientId && appClients[fileClientId]?.secret
             return clientSecret || this._fileSecret
         } catch {
             return this._fileSecret
@@ -112,7 +126,7 @@ class CustomFile extends FileWithUTF8Name.implementation {
 
     gqlOutputFieldResolvers () {
         return {
-            [this.path]: (item, args, context) => {
+            [this.path]: async (item, args, context) => {
                 const itemValues = item[this.path]
                 if (!itemValues) {
                     return null
@@ -123,9 +137,10 @@ class CustomFile extends FileWithUTF8Name.implementation {
                 }
 
                 const user = context?.req?.user || context?.authedItem || null
+                const appClients = await getAppClients()
 
                 return {
-                    publicUrl: this.fileAdapter.publicUrl(itemValues, user),
+                    publicUrl: this.fileAdapter.publicUrl(itemValues, user, appClients),
                     ...itemValues,
                 }
             },
@@ -139,7 +154,7 @@ class CustomFile extends FileWithUTF8Name.implementation {
         if (fileData && fileData['signature']) {
             let fileMeta
             try {
-                fileMeta = jwt.verify(fileData['signature'], this._getSecretForSignature(fileData['signature']), { algorithms: ['HS256'] })
+                fileMeta = jwt.verify(fileData['signature'], await this._getSecretForSignature(fileData['signature']), { algorithms: ['HS256'] })
             } catch (err) {
                 throw new GQLError({ ...ERRORS.WRONG_SIGNATURE, variable: [this.path] }, context)
             }
@@ -174,7 +189,7 @@ class CustomFile extends FileWithUTF8Name.implementation {
             let fileMeta
 
             try {
-                fileMeta = jwt.verify(input.signature, this._getSecretForSignature(input.signature), { algorithms: ['HS256'] })
+                fileMeta = jwt.verify(input.signature, await this._getSecretForSignature(input.signature), { algorithms: ['HS256'] })
             } catch (err) {
                 throw new GQLError({ ...ERRORS.WRONG_SIGNATURE, variable: [this.path] }, context)
             }
@@ -220,7 +235,7 @@ class CustomFile extends FileWithUTF8Name.implementation {
         // Verify and decode signature to get the original fileClientId
         let signatureData
         try {
-            signatureData = jwt.verify(fileNewFlow.signature, this._getSecretForSignature(fileNewFlow.signature))
+            signatureData = jwt.verify(fileNewFlow.signature, await this._getSecretForSignature(fileNewFlow.signature))
         } catch (e) {
             throw new GQLError(ERRORS.WRONG_SIGNATURE)
         }
@@ -242,8 +257,8 @@ class CustomFile extends FileWithUTF8Name.implementation {
             dv: 1, sender: resolvedData.sender,
         }
 
-        // Local file service only: in-process attach. Apps without FILE_UPLOAD_CONFIG goes through to HTTP.
-        if (context?.skipAccessControl && conf['FILE_UPLOAD_CONFIG']) {
+        // Local file service only: in-process attach. Apps without local clients go through HTTP.
+        if (context?.skipAccessControl && this._hasLocalFileClients()) {
             try {
                 const { signature } = await attachFileFromServer({
                     signature: fileNewFlow.signature,
@@ -254,7 +269,7 @@ class CustomFile extends FileWithUTF8Name.implementation {
                     userId: signatureData?.user?.id,
                     skipAccessControl: true,
                 })
-                const data = jwt.verify(signature, this._getSecretForSignature(signature), { algorithms: ['HS256'] })
+                const data = jwt.verify(signature, await this._getSecretForSignature(signature), { algorithms: ['HS256'] })
                 resolvedData[this.path] = omit(data, ['iat', 'exp'])
             } catch (err) {
                 logger.error({ msg: 'unexpected file attach error (skipAccessControl)', err })
@@ -291,7 +306,7 @@ class CustomFile extends FileWithUTF8Name.implementation {
 
             attachResult = attachResult.data.file.signature
 
-            const data = jwt.verify(attachResult, this._getSecretForSignature(attachResult), { algorithms: ['HS256'] })
+            const data = jwt.verify(attachResult, await this._getSecretForSignature(attachResult), { algorithms: ['HS256'] })
 
             resolvedData[this.path] = omit(data, ['iat', 'exp'])
         } catch (err) {
