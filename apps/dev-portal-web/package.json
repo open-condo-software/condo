@@ -6,7 +6,7 @@
     "dev": "yarn build:deps && next dev & yarn types:watch",
     "build:scripts": "tsup",
     "build:docs": "yarn build:scripts && node bin/dist/build-docs.js",
-    "build": "next build",
+    "build": "yarn build:docs && next build",
     "start": "next start",
     "prepare": "node bin/prepare.js",
     "maketypes": "graphql-codegen --config codegen.ts",
