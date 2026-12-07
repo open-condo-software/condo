@@ -73,3 +73,6 @@ backups
 
 # Prisma artifacts
 **/.prisma
+
+# Generated docs
+apps/*/public/**/*.md
