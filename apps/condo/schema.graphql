@@ -59697,6 +59697,7 @@ type SubscriptionPlanPricingRuleHistoryRecord {
   """
   _label_: String
   name: String
+  codeName: String
   description: String
   subscriptionPlan: String
   period: String
@@ -59741,6 +59742,24 @@ input SubscriptionPlanPricingRuleHistoryRecordWhereInput {
   name_not_ends_with_i: String
   name_in: [String]
   name_not_in: [String]
+  codeName: String
+  codeName_not: String
+  codeName_contains: String
+  codeName_not_contains: String
+  codeName_starts_with: String
+  codeName_not_starts_with: String
+  codeName_ends_with: String
+  codeName_not_ends_with: String
+  codeName_i: String
+  codeName_not_i: String
+  codeName_contains_i: String
+  codeName_not_contains_i: String
+  codeName_starts_with_i: String
+  codeName_not_starts_with_i: String
+  codeName_ends_with_i: String
+  codeName_not_ends_with_i: String
+  codeName_in: [String]
+  codeName_not_in: [String]
   description: String
   description_not: String
   description_contains: String
@@ -59906,6 +59925,8 @@ input SubscriptionPlanPricingRuleHistoryRecordWhereUniqueInput {
 enum SortSubscriptionPlanPricingRuleHistoryRecordsBy {
   name_ASC
   name_DESC
+  codeName_ASC
+  codeName_DESC
   description_ASC
   description_DESC
   period_ASC
@@ -59938,6 +59959,7 @@ enum SortSubscriptionPlanPricingRuleHistoryRecordsBy {
 
 input SubscriptionPlanPricingRuleHistoryRecordUpdateInput {
   name: String
+  codeName: String
   description: String
   subscriptionPlan: String
   period: String
@@ -59967,6 +59989,7 @@ input SubscriptionPlanPricingRuleHistoryRecordsUpdateInput {
 
 input SubscriptionPlanPricingRuleHistoryRecordCreateInput {
   name: String
+  codeName: String
   description: String
   subscriptionPlan: String
   period: String
@@ -60201,6 +60224,9 @@ type SubscriptionPlanPricingRule {
   """ Human-readable name of the pricing rule """
   name: String
 
+  """ Code name of the pricing rule """
+  codeName: String
+
   """ Detailed description of the pricing rule """
   description: String
 
@@ -60271,6 +60297,24 @@ input SubscriptionPlanPricingRuleWhereInput {
   name_not_ends_with_i: String
   name_in: [String]
   name_not_in: [String]
+  codeName: String
+  codeName_not: String
+  codeName_contains: String
+  codeName_not_contains: String
+  codeName_starts_with: String
+  codeName_not_starts_with: String
+  codeName_ends_with: String
+  codeName_not_ends_with: String
+  codeName_i: String
+  codeName_not_i: String
+  codeName_contains_i: String
+  codeName_not_contains_i: String
+  codeName_starts_with_i: String
+  codeName_not_starts_with_i: String
+  codeName_ends_with_i: String
+  codeName_not_ends_with_i: String
+  codeName_in: [String]
+  codeName_not_in: [String]
   description: String
   description_not: String
   description_contains: String
@@ -60386,6 +60430,8 @@ input SubscriptionPlanPricingRuleWhereUniqueInput {
 enum SortSubscriptionPlanPricingRulesBy {
   name_ASC
   name_DESC
+  codeName_ASC
+  codeName_DESC
   description_ASC
   description_DESC
   subscriptionPlan_ASC
@@ -60420,6 +60466,7 @@ enum SortSubscriptionPlanPricingRulesBy {
 
 input SubscriptionPlanPricingRuleUpdateInput {
   name: String
+  codeName: String
   description: String
   subscriptionPlan: SubscriptionPlanRelateToOneInput
   period: SubscriptionPlanPricingRulePeriodType
@@ -60446,6 +60493,7 @@ input SubscriptionPlanPricingRulesUpdateInput {
 
 input SubscriptionPlanPricingRuleCreateInput {
   name: String
+  codeName: String
   description: String
   subscriptionPlan: SubscriptionPlanRelateToOneInput
   period: SubscriptionPlanPricingRulePeriodType

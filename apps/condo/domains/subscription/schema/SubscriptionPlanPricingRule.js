@@ -34,6 +34,11 @@ const SubscriptionPlanPricingRule = new GQLListSchema('SubscriptionPlanPricingRu
             isRequired: true,
         },
 
+        codeName: {
+            schemaDoc: 'Code name of the pricing rule',
+            type: 'Text',
+        },
+
         description: {
             schemaDoc: 'Detailed description of the pricing rule',
             type: 'Text',
@@ -103,6 +108,17 @@ const SubscriptionPlanPricingRule = new GQLListSchema('SubscriptionPlanPricingRu
             isRequired: true,
         },
 
+    },
+
+    kmigratorOptions: {
+        constraints: [
+            {
+                type: 'models.UniqueConstraint',
+                fields: ['codeName'],
+                condition: 'Q(deletedAt__isnull=True) & Q(codeName__isnull=False) & ~Q(codeName="")',
+                name: 'unique_condo_subscriptionplanpricingrule_codename_not_deleted_not_empty',
+            },
+        ],
     },
     hooks: {
         validateInput: async ({ resolvedData, existingItem, context }) => {
