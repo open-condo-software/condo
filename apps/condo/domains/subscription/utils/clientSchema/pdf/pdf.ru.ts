@@ -35,6 +35,7 @@ export const createRuInvoiceDocDefinition = ({
     buyerDetails = '',
     requisites = {},
     basis,
+    invoiceNumberWithCodes,
     intl,
 }: InvoicePdfData) => {
     // Data from requisites
@@ -56,7 +57,8 @@ export const createRuInvoiceDocDefinition = ({
     const tinLabel = intl.formatMessage({ id: 'subscription.invoicePdf.tin' })
     const iecLabel = intl.formatMessage({ id: 'subscription.invoicePdf.iec' })
     const personalAccountLabel = intl.formatMessage({ id: 'subscription.invoicePdf.personalAccount' })
-    const title = intl.formatMessage({ id: 'subscription.invoicePdf.title' }, { number, date: formatInvoiceDate(publishedAt) })
+    const displayNumber = invoiceNumberWithCodes || number
+    const title = intl.formatMessage({ id: 'subscription.invoicePdf.title' }, { number: displayNumber, date: formatInvoiceDate(publishedAt) })
     const supplierLabel = intl.formatMessage({ id: 'subscription.invoicePdf.supplier' })
     const buyerLabel = intl.formatMessage({ id: 'subscription.invoicePdf.buyer' })
     const basisLabel = intl.formatMessage({ id: 'subscription.invoicePdf.basis' })
@@ -72,7 +74,7 @@ export const createRuInvoiceDocDefinition = ({
     const totalToPayLabel = intl.formatMessage({ id: 'subscription.invoicePdf.totalToPay' })
     const signHead = intl.formatMessage({ id: 'subscription.invoicePdf.sign.head' })
     const signAccountant = intl.formatMessage({ id: 'subscription.invoicePdf.sign.accountant' })
-    const infoTitle = intl.formatMessage({ id: 'subscription.invoicePdf.info.title' }, { number })
+    const invoiceNumberWithTitle = intl.formatMessage({ id: 'subscription.invoicePdf.info.title' }, { number: displayNumber })
     const infoSubject = intl.formatMessage({ id: 'subscription.invoicePdf.info.subject' })
     const termsDeliveryAcceptance = intl.formatMessage({ id: 'subscription.invoicePdf.terms.deliveryAcceptance' })
     const termsPaymentNotification = intl.formatMessage({ id: 'subscription.invoicePdf.terms.paymentNotification' })
@@ -98,7 +100,7 @@ export const createRuInvoiceDocDefinition = ({
             color: '#777777',
         }),
         info: {
-            title: infoTitle,
+            title: invoiceNumberWithTitle,
             author: supplierName,
             subject: infoSubject,
         },

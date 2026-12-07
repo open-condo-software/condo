@@ -6,6 +6,10 @@ mutation registerSubscriptionContexts($data: RegisterSubscriptionContextsInput!)
             endAt
             isTrial
             status
+            subscriptionPlanPricingRule {
+                id
+                codeName
+            }
         }
         directPaymentUrl
         multiPayment {
