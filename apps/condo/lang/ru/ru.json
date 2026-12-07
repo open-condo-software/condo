@@ -3523,6 +3523,7 @@
   "subscription.invoicePdf.terms.releaseUponPayment": "Товар отпускается по факту прихода денег на р/с Поставщика, самовывозом, при наличии доверенности и паспорта.",
   "subscription.invoicePdf.sign.head": "Руководитель",
   "subscription.invoicePdf.sign.accountant": "Бухгалтер",
+  "subscription.invoicePdf.phone": "тел.",
   "subscription.invoicePdf.amountToPay": "Сумма к оплате",
   "subscription.payment.success.notification.title": "🎉 Поздравляем с покупкой тарифа",
   "subscription.payment.success.notification.description": "Он продлится автоматически",

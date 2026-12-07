@@ -711,6 +711,13 @@ export type FindOrganizationsByTinQueryVariables = Types.Exact<{
 
 export type FindOrganizationsByTinQuery = { __typename?: 'Query', data?: { __typename?: 'FindOrganizationsByTinOutput', organizations: Array<{ __typename?: 'FindOrganizationsByTinOrganizationType', id: string, name: string } | null> } | null };
 
+export type GetOrganizationDetailsQueryVariables = Types.Exact<{
+  data: Types.GetOrganizationDetailsInput;
+}>;
+
+
+export type GetOrganizationDetailsQuery = { __typename?: 'Query', result?: { __typename?: 'GetOrganizationDetailsOutput', organization: { __typename?: 'Organization', id: string, name?: string | null }, extraOrganizationDetails?: { __typename?: 'GetOrganizationExtraDetails', name?: string | null, tin?: string | null, iec?: string | null, legalAddress?: string | null, legalAddressMeta?: { __typename?: 'AddressMetaField', value: string, data: { __typename?: 'AddressMetaDataField', postal_code?: string | null, region_with_type?: string | null, area_with_type?: string | null, city_with_type?: string | null, settlement_with_type?: string | null, street_with_type?: string | null, house_type?: string | null, house?: string | null, block_type?: string | null, block?: string | null, flat_type?: string | null, flat?: string | null } } | null } | null } | null };
+
 export type GetActiveOrganizationEmployeeQueryVariables = Types.Exact<{
   userId: Types.Scalars['ID']['input'];
   employeeId?: Types.InputMaybe<Types.Scalars['ID']['input']>;

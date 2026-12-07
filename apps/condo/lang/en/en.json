@@ -3523,6 +3523,7 @@
   "subscription.invoicePdf.terms.releaseUponPayment": "Product is released upon receipt of payment to the Supplier's account, by self-collection, with a power of attorney and ID.",
   "subscription.invoicePdf.sign.head": "Director",
   "subscription.invoicePdf.sign.accountant": "Accountant",
+  "subscription.invoicePdf.phone": "tel.",
   "subscription.invoicePdf.amountToPay": "Amount to pay",
   "subscription.payment.success.notification.title": "🎉 Congratulations on purchasing the plan",
   "subscription.payment.success.notification.description": "It will be renewed automatically",
