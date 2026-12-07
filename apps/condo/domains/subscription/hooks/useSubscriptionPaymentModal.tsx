@@ -20,27 +20,10 @@ import { getQRCodeValue, QRCodeComponent as CountryQRCode, hasQRCodeProvider } f
 import type { RegisterSubscriptionBundleReturnType } from './useActivateSubscriptions'
 
 
-const { publicRuntimeConfig: { subscriptionPaymentRequisites, closingDocsRequisites } } = getConfig()
+const { publicRuntimeConfig: { subscriptionPaymentRequisites, closingDocsRequisites, subscriptionInvoiceBasis } } = getConfig()
 
-const TEST_SUBSCRIPTION_PAYMENT_REQUISITES = {
-    bankName: 'УРАЛЬСКИЙ БАНК ПАО СБЕРБАНК г.Екатеринбург', // банк получателя
-    bic: '046577674', // БИК
-    correspondentAccount: '30101810500000000674', // корреспондентский счет
-    name: 'ООО "ДОМА"', // получатель
-    tin: '9731062087', // ИНН получателя
-    iec: '773101001', // КПП
-    personalAccount: '40702810916540071538', // счет получателя
-    address: '123456, г. Москва, ул. Примерная, д. 1', // адрес поставщика
-    phone: '+7 (495) 123-45-67', // телефон поставщика
-}
-
-const TEST_CLOSING_DOCS_REQUISITES = {
-    tin: '7721581040',
-    edoId: '2BM-9731062087-773101001-202005151155067272010',
-}
-
-const SUBSCRIPTION_PAYMENT_REQUISITES = (subscriptionPaymentRequisites ? JSON.parse(subscriptionPaymentRequisites) : null) || TEST_SUBSCRIPTION_PAYMENT_REQUISITES
-const CLOSING_DOCS_REQUISITES = (closingDocsRequisites ? JSON.parse(closingDocsRequisites) : null) || TEST_CLOSING_DOCS_REQUISITES
+const SUBSCRIPTION_PAYMENT_REQUISITES = subscriptionPaymentRequisites
+const CLOSING_DOCS_REQUISITES = closingDocsRequisites
 
 export type PaymentType = 'card' | 'invoice'
 
@@ -253,6 +236,7 @@ export const useSubscriptionPaymentModal = ({
                 buyerName,
                 buyerDetails,
                 requisites: SUBSCRIPTION_PAYMENT_REQUISITES,
+                basis: subscriptionInvoiceBasis || undefined,
                 intl,
             })
             const pdfDoc = await generatePDF(docDefinition)

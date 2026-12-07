@@ -34,6 +34,7 @@ export const createGlobalInvoiceDocDefinition = ({
     buyerName = '',
     buyerDetails = '',
     requisites = {},
+    basis,
     intl,
 }: InvoicePdfData) => {
     const locale = intl.locale
@@ -48,7 +49,7 @@ export const createGlobalInvoiceDocDefinition = ({
     const supplierLabel = intl.formatMessage({ id: 'subscription.invoicePdf.supplier' })
     const buyerLabel = intl.formatMessage({ id: 'subscription.invoicePdf.buyer' })
     const basisLabel = intl.formatMessage({ id: 'subscription.invoicePdf.basis' })
-    const basisValue = intl.formatMessage({ id: 'subscription.invoicePdf.basisValue' })
+    const basisValue = basis || intl.formatMessage({ id: 'subscription.invoicePdf.basisValue' })
     const tableNumber = intl.formatMessage({ id: 'subscription.invoicePdf.table.number' })
     const tableGoods = intl.formatMessage({ id: 'subscription.invoicePdf.table.goods' })
     const tableQuantity = intl.formatMessage({ id: 'subscription.invoicePdf.table.quantity' })
