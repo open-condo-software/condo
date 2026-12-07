@@ -46,7 +46,6 @@ const CUSTOM_CHECKBOXES_MOBILE_WRAPPER_GUTTER: RowProps['gutter'] = [0, 16]
 
 const CARD_EMOJI = '💳'
 const INVOICE_EMOJI = '📃'
-const SUBSCRIPTION_PAYMENT_PURPOSE = 'Л12'
 
 const RequisiteLine: React.FC<{ label: React.ReactNode, value: string, bold?: boolean }> = ({ label, value, bold }) => {
     return (
@@ -124,9 +123,38 @@ export const useSubscriptionPaymentModal = ({
     const [isOpenInvoiceModal, setIsOpenInvoiceModal] = useState<boolean>(false)
     const [isPdfLoading, setIsPdfLoading] = useState<boolean>(false)
     const [invoice, setInvoice] = useState<Awaited<RegisterSubscriptionBundleReturnType>['result']['invoice'] | null>(null)
+    const [subscriptionContexts, setSubscriptionContexts] = useState<Awaited<RegisterSubscriptionBundleReturnType>['result']['subscriptionContexts'] | null>(null)
+
+    const codeNames = useMemo(() =>
+        (subscriptionContexts
+            ?.map(ctx => (ctx as unknown as { subscriptionPlanPricingRule?: { codeName?: string } | null }).subscriptionPlanPricingRule?.codeName)
+            .filter(Boolean) as string[]
+        ) || []
+    , [subscriptionContexts])
+
+    const invoiceNumberWithCodes = useMemo(() => {
+        const codes = codeNames.filter(Boolean).join('')
+        const number = invoice?.number || ''
+        return codes ? `${number}/${codes}` : `${number}`
+    }, [codeNames, invoice])
+
+    const invoiceDate = useMemo(() =>
+        invoice?.publishedAt
+            ? dayjs(invoice.publishedAt).add(5, 'days').format('DD.MM.YYYY')
+            : ''
+    , [invoice])
+
+    const paymentPurpose = useMemo(() => {
+        if (!invoiceNumberWithCodes) return ''
+        return intl.formatMessage(
+            { id: 'subscription.paymentPurpose.format' },
+            { number: invoiceNumberWithCodes, date: invoiceDate },
+        )
+    }, [intl, invoiceNumberWithCodes, invoiceDate])
+
     const InvoiceModalTitleMessage = intl.formatMessage(
         { id: 'subscription.invoiceModal.title' },
-        { number: invoice?.number || '', date: invoice?.publishedAt ? dayjs(invoice?.publishedAt).add(5, 'days').format('DD.MM.YYYY') : '' },
+        { number: invoiceNumberWithCodes, date: invoiceDate },
     )
     const [open, setOpen] = useState<boolean>(false)
     const [selectedMethod, setSelectedMethod] = useState<PaymentType>('card')
@@ -158,9 +186,11 @@ export const useSubscriptionPaymentModal = ({
     const handleIssueInvoice = useCallback(async () => {
         const { isSuccessfully, result } = await registerSubscriptionContext({ paymentType: 'invoice' })
         const invoiceData = result?.invoice || null
+        const contextsData = result?.subscriptionContexts || null
         if (isSuccessfully && invoiceData) {
             setIsOpenInvoiceModal(true)
             setInvoice(invoiceData)
+            setSubscriptionContexts(contextsData)
             closeModal()
         }
     }, [registerSubscriptionContext, closeModal, setIsOpenInvoiceModal])
@@ -237,6 +267,7 @@ export const useSubscriptionPaymentModal = ({
                 buyerDetails,
                 requisites: SUBSCRIPTION_PAYMENT_REQUISITES,
                 basis: subscriptionInvoiceBasis || undefined,
+                invoiceNumberWithCodes,
                 intl,
             })
             const pdfDoc = await generatePDF(docDefinition)
@@ -244,7 +275,7 @@ export const useSubscriptionPaymentModal = ({
         } finally {
             setIsPdfLoading(false)
         }
-    }, [getOrganizationDetails, intl, invoice, organization, SupplierInnMessage, SupplierIecMessage, SupplierPhoneLabelMessage])
+    }, [getOrganizationDetails, intl, invoice, invoiceNumberWithCodes, organization, SupplierInnMessage, SupplierIecMessage, SupplierPhoneLabelMessage])
 
     const PaymentModal = useMemo(() => {
         if (hidePaidFeatures) return null
@@ -416,9 +447,9 @@ export const useSubscriptionPaymentModal = ({
         // if (!invoice) return null
 
         const isSmallScreen = !breakpoints.DESKTOP_SMALL
-        const showQR = hasQRCodeProvider()
+        const showQR = hasQRCodeProvider() && paymentPurpose && invoice?.toPay
         const qrCodeValue = showQR
-            ? getQRCodeValue({ purpose: SUBSCRIPTION_PAYMENT_PURPOSE, sum: invoice?.toPay || '1', requisites: SUBSCRIPTION_PAYMENT_REQUISITES })
+            ? getQRCodeValue({ purpose: paymentPurpose, sum: invoice?.toPay || '0', requisites: SUBSCRIPTION_PAYMENT_REQUISITES })
             : null
         const InvoiceAmountParts = invoice?.toPay ? intl.formatNumberToParts(parseFloat(invoice.toPay), { style: 'currency', currency: invoice?.currencyCode }) : []
 
@@ -430,6 +461,7 @@ export const useSubscriptionPaymentModal = ({
                     setIsOpenInvoiceModal(false)
                     closeModal()
                     setInvoice(null)
+                    setSubscriptionContexts(null)
                 }}
                 title={
                     <Space direction='vertical' size={8}>
@@ -474,7 +506,7 @@ export const useSubscriptionPaymentModal = ({
                                                 <Col span={24}>
                                                     <Row gutter={[0, 16]}>
                                                         <Col span={24}>
-                                                            <RequisiteLine label={PaymentPurposeMessage} value={SUBSCRIPTION_PAYMENT_PURPOSE} bold />
+                                                            <RequisiteLine label={PaymentPurposeMessage} value={paymentPurpose} bold />
                                                         </Col>
                                                         <Col span={24}>
                                                             <RequisiteLine label={BankNameLabelMessage} value={SUBSCRIPTION_PAYMENT_REQUISITES.bankName} />
@@ -615,6 +647,7 @@ export const useSubscriptionPaymentModal = ({
         ClosingDocsInstructionMessage,
         AmountToPayMessage,
         intl,
+        paymentPurpose,
     ])
 
     return {

@@ -35,6 +35,7 @@ export const createGlobalInvoiceDocDefinition = ({
     buyerDetails = '',
     requisites = {},
     basis,
+    invoiceNumberWithCodes,
     intl,
 }: InvoicePdfData) => {
     const locale = intl.locale
@@ -45,7 +46,8 @@ export const createGlobalInvoiceDocDefinition = ({
     const currencyName = currencyCode
 
     // Translations
-    const title = intl.formatMessage({ id: 'subscription.invoicePdf.title' }, { number, date: formatInvoiceDate(publishedAt, locale) })
+    const displayNumber = invoiceNumberWithCodes || number
+    const title = intl.formatMessage({ id: 'subscription.invoicePdf.title' }, { number: displayNumber, date: formatInvoiceDate(publishedAt, locale) })
     const supplierLabel = intl.formatMessage({ id: 'subscription.invoicePdf.supplier' })
     const buyerLabel = intl.formatMessage({ id: 'subscription.invoicePdf.buyer' })
     const basisLabel = intl.formatMessage({ id: 'subscription.invoicePdf.basis' })
@@ -63,7 +65,7 @@ export const createGlobalInvoiceDocDefinition = ({
     const signAccountant = intl.formatMessage({ id: 'subscription.invoicePdf.sign.accountant' })
     const tinLabel = intl.formatMessage({ id: 'subscription.invoicePdf.tin' })
     const personalAccountLabel = intl.formatMessage({ id: 'subscription.invoicePdf.personalAccount' })
-    const infoTitle = intl.formatMessage({ id: 'subscription.invoicePdf.info.title' }, { number })
+    const invoiceNumberWithTitle = intl.formatMessage({ id: 'subscription.invoicePdf.info.title' }, { number: displayNumber })
     const infoSubject = intl.formatMessage({ id: 'subscription.invoicePdf.info.subject' })
     const totalItemsText = intl.formatMessage(
         { id: 'subscription.invoicePdf.totalItems' },
@@ -84,7 +86,7 @@ export const createGlobalInvoiceDocDefinition = ({
             color: '#777777',
         }),
         info: {
-            title: infoTitle,
+            title: invoiceNumberWithTitle,
             author: supplierName,
             subject: infoSubject,
         },

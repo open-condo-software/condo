@@ -3483,6 +3483,7 @@
   "subscription.invoice.softwareName": "Doma.ai",
   "subscription.invoiceModal.requisitesTitle": "Datos para el pago",
   "subscription.invoiceModal.paymentPurpose": "Concepto del pago",
+  "subscription.paymentPurpose.format": "Pago según factura N.º {number} de {date}",
   "subscription.invoiceModal.bankName": "Banco del beneficiario",
   "subscription.invoiceModal.bic": "BIC",
   "subscription.invoiceModal.personalAccount": "Cuenta personal",

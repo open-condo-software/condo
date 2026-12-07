@@ -5,9 +5,11 @@
 const dayjs = require('dayjs')
 const get = require('lodash/get')
 
+const conf = require('@open-condo/config')
 const { GQLError, GQLErrorCode: { BAD_USER_INPUT } } = require('@open-condo/keystone/errors')
 const { getLogger } = require('@open-condo/keystone/logging')
 const { GQLCustomSchema, find, getById } = require('@open-condo/keystone/schema')
+const { extractReqLocale } = require('@open-condo/locales/extractReqLocale')
 const { i18n } = require('@open-condo/locales/loader')
 
 const { registerMultiPayment } = require('@condo/domains/acquiring/utils/serverSchema')
@@ -157,6 +159,8 @@ const RegisterSubscriptionContextsService = new GQLCustomSchema('RegisterSubscri
                     paymentType,
                     isTrial,
                 } = data
+
+                const locale = extractReqLocale(context.req) || conf.DEFAULT_LOCALE
 
                 logger.info({ msg: 'Starting subscription registration', data: { organizationId: organizationInput.id, pricingRuleCount: pricingRuleInputs.length, paymentType, isTrial } })
 
@@ -328,8 +332,9 @@ const RegisterSubscriptionContextsService = new GQLCustomSchema('RegisterSubscri
                                 ? 'subscription.invoice.row.servicePlanName'
                                 : 'subscription.invoice.row.featurePlanName'
                             const name = i18n(translationKey, {
+                                locale,
                                 meta: {
-                                    softwareName: i18n('subscription.invoice.softwareName'),
+                                    softwareName: i18n('subscription.invoice.softwareName', { locale }),
                                     planName: plan.name,
                                     startDate: formattedStart,
                                     endDate: formattedEnd,
