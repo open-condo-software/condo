@@ -91,7 +91,7 @@ Condo позволяет добавить данную авторизацию, �
 При первой авторизации пользователя, Condo API потребует дополнительного подтверждения номера телефона,
 предоставленного вами из `userInfoURL`. В этом случае `/api/auth/:provider/callback` вернёт соответствующую ошибку:
 
-![Пример ответа с ошибкой](/api/auth-confirm-phone-error.png)
+![Пример ответа с ошибкой](/docs-media/api/auth-confirm-phone-error.png)
 
 Чтобы верифицировать телефон, необходимо выполнить 2 анонимных GraphQL-запроса в [Condo GraphQL API](/docs/api/about):
 `startConfirmPhoneAction` для отправки СМС-кода подтверждения на указанный телефон и `completeConfirmPhoneAction`
@@ -109,24 +109,24 @@ Condo позволяет добавить данную авторизацию, �
 Для старта авторизации получаем OIDC-токен вашего сервиса и идем на endpoint **/api/auth/test-sdk?user_type=resident&client_id=test-client-id&access_token=...**,
 после чего получаем редирект на callback:
 
-![Пример ответа с редиректом](/api/auth-sdk-redirect.png)
+![Пример ответа с редиректом](/docs-media/api/auth-sdk-redirect.png)
 
 Переходим на callback и получаем ошибку о том, что необходимо подтвердить телефон:
 
-![Пример ответа с ошибкой](/api/auth-confirm-phone-error.png)
+![Пример ответа с ошибкой](/docs-media/api/auth-confirm-phone-error.png)
 
 Выполняем GraphQL-запрос `startConfirmPhoneAction` для отправки кода подтверждения и получаем `confirm_phone_action_token`:
 
-![Пример запроса СМС-кода](/api/auth-start-confirm-phone-action.png)
+![Пример запроса СМС-кода](/docs-media/api/auth-start-confirm-phone-action.png)
 
 Выполняем GraphQL-запрос `completeConfirmPhoneAction` для подтверждения телефона:
 
-![Пример подтверждения телефона](/api/auth-complete-confirm-phone-action.png)
+![Пример подтверждения телефона](/docs-media/api/auth-complete-confirm-phone-action.png)
 
 Повторно переходим на **/api/auth/test-sdk?user_type=resident&client_id=test-client-id&access_token=...&confirm_phone_action_token=cp:18f854bd-8c06-4c98-bdcb-5b01f61ea383**,
 получаем redirect на callback, а затем на **/**.
 
-![Пример получения авторизации пользователя в куке keystone.sid](/api/auth-sdk-success-redirect.png)
+![Пример получения авторизации пользователя в куке keystone.sid](/docs-media/api/auth-sdk-success-redirect.png)
 
 ## Получение токена пользователя из заголовка заголовка set-cookie
 
@@ -134,7 +134,7 @@ Condo позволяет добавить данную авторизацию, �
 Чтобы получить из неё токен, необходимо сначала декодировать значение с помощью [decodeURIComponent](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/decodeURIComponent),
 а затем убрать префикс `s:`. После чего полученный токен можно использовать в качестве Bearer-токена в последующих запросах:
 
-![Пример декодирования значения keystone.sid](/api/auth-decode-auth-cookie.png)
+![Пример декодирования значения keystone.sid](/docs-media/api/auth-decode-auth-cookie.png)
 
 ## Особенности браузерной реализации
 

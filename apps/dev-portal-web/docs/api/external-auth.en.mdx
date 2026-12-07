@@ -91,7 +91,7 @@ where these fields are present in a different form, we can additionally configur
 During the user's first authorization, the Condo API will require additional confirmation of the phone number
 provided by you from `userInfoURL`. In this case, `/api/auth/:provider/callback` will return a corresponding error:
 
-![Example of an error response](/api/auth-confirm-phone-error.png)
+![Example of an error response](/docs-media/api/auth-confirm-phone-error.png)
 
 To verify the phone, you need to execute 2 anonymous GraphQL queries to the [Condo GraphQL API](/docs/api/about):
 `startConfirmPhoneAction` to send an SMS confirmation code to the specified phone, and `completeConfirmPhoneAction`
@@ -109,24 +109,24 @@ For all requests in the example below, we will use:
 To start authorization, we get the OIDC token from your service and go to the endpoint **/api/auth/test-sdk?user_type=resident&client_id=test-client-id&access_token=...**,
 after which we get a redirect to the callback:
 
-![Example of a redirect response](/api/auth-sdk-redirect.png)
+![Example of a redirect response](/docs-media/api/auth-sdk-redirect.png)
 
 We go to the callback and get an error that the phone needs to be confirmed:
 
-![Example of an error response](/api/auth-confirm-phone-error.png)
+![Example of an error response](/docs-media/api/auth-confirm-phone-error.png)
 
 We execute the `startConfirmPhoneAction` GraphQL query to send a confirmation code and get a `confirm_phone_action_token`:
 
-![Example of an SMS code request](/api/auth-start-confirm-phone-action.png)
+![Example of an SMS code request](/docs-media/api/auth-start-confirm-phone-action.png)
 
 We execute the `completeConfirmPhoneAction` GraphQL query to confirm the phone:
 
-![Example of phone confirmation](/api/auth-complete-confirm-phone-action.png)
+![Example of phone confirmation](/docs-media/api/auth-complete-confirm-phone-action.png)
 
 We go again to **/api/auth/test-sdk?user_type=resident&client_id=test-client-id&access_token=...&confirm_phone_action_token=cp:18f854bd-8c06-4c98-bdcb-5b01f61ea383**,
 get a redirect to the callback, and then to **/**.
 
-![Example of getting user authorization in the keystone.sid cookie](/api/auth-sdk-success-redirect.png)
+![Example of getting user authorization in the keystone.sid cookie](/docs-media/api/auth-sdk-success-redirect.png)
 
 ## Getting the User Token from the set-cookie Header
 
@@ -134,7 +134,7 @@ For security purposes, we pass the user's authorization token not in plain text,
 To get the token from it, you first need to decode the value using [decodeURIComponent](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/decodeURIComponent),
 and then remove the `s:` prefix. After that, the resulting token can be used as a Bearer token in subsequent requests:
 
-![Example of decoding the keystone.sid value](/api/auth-decode-auth-cookie.png)
+![Example of decoding the keystone.sid value](/docs-media/api/auth-decode-auth-cookie.png)
 
 ## Browser Implementation Specifics
 
