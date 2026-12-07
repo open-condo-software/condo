@@ -8,6 +8,7 @@ const get = require('lodash/get')
 const { GQLError, GQLErrorCode: { BAD_USER_INPUT } } = require('@open-condo/keystone/errors')
 const { getLogger } = require('@open-condo/keystone/logging')
 const { GQLCustomSchema, find, getById } = require('@open-condo/keystone/schema')
+const { i18n } = require('@open-condo/locales/loader')
 
 const { registerMultiPayment } = require('@condo/domains/acquiring/utils/serverSchema')
 const { NOT_FOUND } = require('@condo/domains/common/constants/errors')
@@ -319,12 +320,28 @@ const RegisterSubscriptionContextsService = new GQLCustomSchema('RegisterSubscri
                         type: INVOICE_TYPE_B2B,
                         payerOrganization: { connect: { id: organization.id } },
                         status: INVOICE_STATUS_PUBLISHED,
-                        rows: subscriptions.map(({ rule, plan }) => ({
-                            name: plan.name,
-                            count: 1,
-                            toPay: rule.price,
-                            isMin: false,
-                        })),
+                        rows: subscriptions.map(({ rule, plan }) => {
+                            const { startAt, endAt } = datesByPlanId.get(plan.id)
+                            const formattedStart = dayjs(startAt).format('DD.MM.YYYY')
+                            const formattedEnd = dayjs(endAt).format('DD.MM.YYYY')
+                            const translationKey = plan.planType === SUBSCRIPTION_PLAN_TYPE_SERVICE
+                                ? 'subscription.invoice.row.servicePlanName'
+                                : 'subscription.invoice.row.featurePlanName'
+                            const name = i18n(translationKey, {
+                                meta: {
+                                    softwareName: i18n('subscription.invoice.softwareName'),
+                                    planName: plan.name,
+                                    startDate: formattedStart,
+                                    endDate: formattedEnd,
+                                },
+                            })
+                            return {
+                                name,
+                                count: 1,
+                                toPay: rule.price,
+                                isMin: false,
+                            }
+                        }),
                     })
 
                     for (const { rule, plan } of subscriptions) {

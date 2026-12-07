@@ -24,16 +24,17 @@ const formatInvoiceDate = (value?: string): string => {
 }
 
 export const createRuInvoiceDocDefinition = ({
-    number = 3999,
-    publishedAt = '2026-12-02T06:01:31.059Z',
-    toPay = 1500,
+    number,
+    publishedAt,
+    toPay,
     currencyCode = 'RUB',
     rows,
-    supplierName = 'ООО "ДОМА"',
-    supplierDetails,
-    buyerName = 'ООО «Покупатель»',
-    buyerDetails,
+    supplierName = '',
+    supplierDetails = '',
+    buyerName = '',
+    buyerDetails = '',
     requisites = {},
+    basis,
     intl,
 }: InvoicePdfData) => {
     // Data from requisites
@@ -59,7 +60,7 @@ export const createRuInvoiceDocDefinition = ({
     const supplierLabel = intl.formatMessage({ id: 'subscription.invoicePdf.supplier' })
     const buyerLabel = intl.formatMessage({ id: 'subscription.invoicePdf.buyer' })
     const basisLabel = intl.formatMessage({ id: 'subscription.invoicePdf.basis' })
-    const basisValue = intl.formatMessage({ id: 'subscription.invoicePdf.basisValue' })
+    const basisValue = basis || intl.formatMessage({ id: 'subscription.invoicePdf.basisValue' })
     const tableNumber = intl.formatMessage({ id: 'subscription.invoicePdf.table.number' })
     const tableGoods = intl.formatMessage({ id: 'subscription.invoicePdf.table.goods' })
     const tableQuantity = intl.formatMessage({ id: 'subscription.invoicePdf.table.quantity' })

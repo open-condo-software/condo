@@ -31,5 +31,6 @@ export interface InvoicePdfData {
     buyerName?: string
     buyerDetails?: string
     requisites?: InvoicePdfRequisites
+    basis?: string
     intl: IntlShape
 }
