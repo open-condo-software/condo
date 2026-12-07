@@ -37,8 +37,8 @@ async function expectGQLErrorResponse (response, errorFields) {
 }
 
 const FileMiddlewareTests = (testFile, UserSchema, createTestUser, createOrganization) => {
-    const appClients = JSON.parse(conf['FILE_UPLOAD_CONFIG']).clients
-    const fileClientId = Object.keys(appClients)[0]
+    const fileClients = JSON.parse(conf['FILE_UPLOAD_CONFIG']).clients
+    const fileClientId = Object.keys(fileClients)[0]
     let serverUrl
     let serverShareUrl
     let serverAttachUrl
@@ -460,7 +460,7 @@ const FileMiddlewareTests = (testFile, UserSchema, createTestUser, createOrganiz
                         method: 'POST',
                         body: JSON.stringify({
                             id: uploadResultJson.data.files[0].id,
-                            fileClientId: Object.keys(appClients)[1],
+                            fileClientId: Object.keys(fileClients)[1],
                             user: { id: user2.user.id },
                             modelNames: ['AnotherModel'],
                             ...DV_AND_SENDER,
@@ -500,7 +500,7 @@ const FileMiddlewareTests = (testFile, UserSchema, createTestUser, createOrganiz
                     const result1 = await fetch(serverShareUrl, {
                         method: 'POST',
                         body: JSON.stringify({
-                            fileClientId: Object.keys(appClients)[1],
+                            fileClientId: Object.keys(fileClients)[1],
                             user: { id: user2.user.id },
                             modelNames: ['AnotherModel'],
                             ...DV_AND_SENDER,
@@ -567,7 +567,7 @@ const FileMiddlewareTests = (testFile, UserSchema, createTestUser, createOrganiz
                     expect(attachJson.data.file).toHaveProperty('signature')
                     const attachPayload = jwt.verify(
                         attachJson.data.file.signature,
-                        appClients[fileClientId].secret,
+                        fileClients[fileClientId].secret,
                         { algorithms: ['HS256'] },
                     )
                     expect(parseAndValidateFileMetaSignature(attachPayload).success).toBeTruthy()
@@ -615,7 +615,7 @@ const FileMiddlewareTests = (testFile, UserSchema, createTestUser, createOrganiz
                     const json = await result.json()
                     expect(result.status).toEqual(200)
                     const file = json.data.files[0]
-                    const secret = appClients[fileClientId].secret
+                    const secret = fileClients[fileClientId].secret
                     const payload = jwt.verify(file.signature, secret, { algorithms: ['HS256'] })
                     const now = Math.floor(Date.now() / 1000)
                     const expiredSignature = jwt.sign(
@@ -978,7 +978,7 @@ const FileMiddlewareTests = (testFile, UserSchema, createTestUser, createOrganiz
                     originalFilename: 'dino.png',
                 })
 
-                const decryptedData = jwt.verify(file.signature, appClients[Object.keys(appClients)[0]].secret, { algorithms: ['HS256'] })
+                const decryptedData = jwt.verify(file.signature, fileClients[Object.keys(fileClients)[0]].secret, { algorithms: ['HS256'] })
 
                 const { success } = validateFileUploadSignature(decryptedData)
                 // Check encrypted shape has an expected shape
@@ -1066,7 +1066,7 @@ const FileMiddlewareTests = (testFile, UserSchema, createTestUser, createOrganiz
                     body: JSON.stringify({
                         id: originalFile.id,
                         // Took another client
-                        fileClientId: Object.keys(appClients)[1],
+                        fileClientId: Object.keys(fileClients)[1],
                         // Here we insert the id for which this file is intended
                         user: { id: user2.user.id },
                         modelNames: ['AnotherModel'],
@@ -1086,7 +1086,7 @@ const FileMiddlewareTests = (testFile, UserSchema, createTestUser, createOrganiz
                     },
                 })
                 const sharedFile = shareResultJson.data.file
-                const decryptedData = jwt.verify(sharedFile.signature, appClients[Object.keys(appClients)[1]].secret, { algorithms: ['HS256'] })
+                const decryptedData = jwt.verify(sharedFile.signature, fileClients[Object.keys(fileClients)[1]].secret, { algorithms: ['HS256'] })
 
                 const { success } = validateFileUploadSignature(decryptedData)
                 expect(success).toBeTruthy()
@@ -1097,9 +1097,9 @@ const FileMiddlewareTests = (testFile, UserSchema, createTestUser, createOrganiz
                     iat: decryptedData.iat,
                     dv: 1,
                     sender: { dv: 1, fingerprint: 'test-runner' },
-                    fileClientId: Object.keys(appClients)[1],
+                    fileClientId: Object.keys(fileClients)[1],
                     modelNames: ['AnotherModel'],
-                    sourceFileClientId: Object.keys(appClients)[0],
+                    sourceFileClientId: Object.keys(fileClients)[0],
                     user: { id: user2.user.id },
                 }))
             })
@@ -1155,7 +1155,7 @@ const FileMiddlewareTests = (testFile, UserSchema, createTestUser, createOrganiz
                 // Check attach signed payload
                 const attachPayload = jwt.verify(
                     attachJson.data.file.signature,
-                    appClients[Object.keys(appClients)[0]].secret,
+                    fileClients[Object.keys(fileClients)[0]].secret,
                     { algorithms: ['HS256'] }
                 )
 
@@ -1237,7 +1237,7 @@ const FileMiddlewareTests = (testFile, UserSchema, createTestUser, createOrganiz
                 }))
 
                 // Validate that publicSignature contains file meta (same as /attach returns)
-                const secret = appClients[fileClientId].secret
+                const secret = fileClients[fileClientId].secret
                 const publicPayload = jwt.verify(file.publicSignature, secret, { algorithms: ['HS256'] })
                 const { success } = parseAndValidateFileMetaSignature(publicPayload)
                 expect(success).toBeTruthy()
@@ -1302,7 +1302,7 @@ const FileMiddlewareTests = (testFile, UserSchema, createTestUser, createOrganiz
                 expect(result.status).toEqual(200)
                 expect(json.data.files).toHaveLength(2)
 
-                const secret = appClients[fileClientId].secret
+                const secret = fileClients[fileClientId].secret
                 for (const f of json.data.files) {
                     expect(f).toEqual(expect.objectContaining({
                         id: f.id,

@@ -11,7 +11,7 @@ const isString = require('lodash/isString')
 
 const { SERVER_URL, SBERCLOUD_OBS_CONFIG } = require('@open-condo/config')
 const conf = require('@open-condo/config')
-const { getAppClients, parseEnvClients } = require('@open-condo/files/appClients')
+const { getFileClients, parseEnvFileClients } = require('@open-condo/files/fileClients')
 const { getLogger } = require('@open-condo/keystone/logging')
 
 const { UUID_REGEXP } = require('./constants')
@@ -281,7 +281,7 @@ class SberCloudFileAdapter {
         return `${id}${path.extname(originalFilename).replace(forbiddenCharacters, '')}` // will skip adding originalFilename
     }
 
-    publicUrl ({ filename, originalFilename, ...props }, user, appClients) {
+    publicUrl ({ filename, originalFilename, ...props }, user, fileClients) {
         // It is possible to sign public URL here and to return the signed URL with access token without using middleware.
         // We are using middleware on the following reasons
         // 1. we want file urls to point to our server
@@ -297,7 +297,7 @@ class SberCloudFileAdapter {
                 throw new Error('FILE_SECRET is not configured')
             }
 
-            const clients = appClients || parseEnvClients()
+            const clients = fileClients || parseEnvFileClients()
             sign = jwt.sign({ id: props.id, filename, fileClientId: folder, user }, clients[folder]?.secret || conf['FILE_SECRET'], { expiresIn: '1h', algorithm: 'HS256' })
         }
         if (this.shouldResolveDirectUrl) {
@@ -440,15 +440,15 @@ const obsRouterHandler = ({ keystone }) => {
                 const pathArgs = req.path.split('/')
                 const appId = pathArgs[pathArgs.length - 2]
                 const { sign } = req.query
-                const appClients = await getAppClients()
+                const fileClients = await getFileClients()
 
-                if (!(appId in appClients)) {
+                if (!(appId in fileClients)) {
                     res.status(404)
                     return res.end()
                 }
 
                 try {
-                    jwt.verify(sign, appClients[appId].secret, { algorithms: ['HS256'] })
+                    jwt.verify(sign, fileClients[appId].secret, { algorithms: ['HS256'] })
                 } catch (e) {
                     res.status(410)
                     return res.end()

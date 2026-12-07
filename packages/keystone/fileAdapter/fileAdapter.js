@@ -8,7 +8,7 @@ const get = require('lodash/get')
 const isEmpty = require('lodash/isEmpty')
 
 const conf = require('@open-condo/config')
-const { getAppClients, parseEnvClients } = require('@open-condo/files/appClients')
+const { getFileClients, parseEnvFileClients } = require('@open-condo/files/fileClients')
 const { AwsFileAdapter, AWSFilesMiddleware } = require('@open-condo/keystone/fileAdapter/awsFileAdapter')
 const { SberCloudFileAdapter, OBSFilesMiddleware } = require('@open-condo/keystone/fileAdapter/sberCloudFileAdapter')
 
@@ -75,12 +75,12 @@ class LocalFileAdapter extends BaseLocalFileAdapter {
         return createReadStream(this.getFilePath(file))
     }
 
-    publicUrl ({ filename, ...props }, user, appClients) {
+    publicUrl ({ filename, ...props }, user, fileClients) {
         if ('meta' in props && props['meta']['fileClientId']) {
             const meta = props['meta']
 
             const fileClientId = meta.sourceFileClientId || meta.fileClientId
-            const clients = appClients || parseEnvClients()
+            const clients = fileClients || parseEnvFileClients()
             let sign
             if (user !== null) {
                 if (!conf['FILE_SECRET']) {
@@ -129,20 +129,20 @@ class LocalFilesMiddleware {
 
             const appId = req.path.split('/')[1]
             const { sign } = req.query
-            let appClients
+            let fileClients
             try {
-                appClients = await getAppClients()
+                fileClients = await getFileClients()
             } catch (err) {
                 return next(err)
             }
 
-            if (!(appId in appClients)) {
+            if (!(appId in fileClients)) {
                 res.status(404)
                 return res.end()
             }
 
             try {
-                jwt.verify(sign, appClients[appId].secret, { algorithms: ['HS256'] })
+                jwt.verify(sign, fileClients[appId].secret, { algorithms: ['HS256'] })
             } catch (e) {
                 // Expired or not valid sign provided
                 res.status(410)
