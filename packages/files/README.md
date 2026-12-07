@@ -56,7 +56,7 @@ File clients are always read from the environment first. The database is applied
 | unset / `env` | Clients come only from `FILE_UPLOAD_CONFIG.clients`. The database is not queried. Missing config disables v2 upload middleware. |
 | `database` | Start from env `clients` (empty map if env JSON is absent). Then overlay enabled `FileUploadClient` rows. Same `clientId` replaces `secret` and `name`. Disabled or soft-deleted rows are skipped, so the env client remains. Middleware stays enabled even without `FILE_UPLOAD_CONFIG`. |
 
-Any other value throws on resolve. In `database` mode the merged map is stored in key-value storage for 60 seconds under a single key, so every pod reads the same clients. Creating or updating a `FileUploadClient` deletes that key. A failed database read is not replaced with environment clients: the request fails until the database responds. The commands are single-key (`GET`, `SET`, `DEL`). A multi-key command would need a shared hash tag.
+Any other value throws on resolve. In `database` mode the merged map is stored in key-value storage for 1 hour under a single key.
 
 Manage rows in Keystone Admin (`FileUploadClient`): `clientId`, optional `name`, `secret` (plain text HS256 secret), `isEnabled`.
 

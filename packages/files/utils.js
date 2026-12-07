@@ -32,7 +32,7 @@ const AppClientSchema = z.object({
     secret: z.string().min(8).max(FILE_CLIENT_SECRET_MAX_LENGTH),
 }).strict()
 
-const AppClientsSchema = z.record(
+const FileClientsSchema = z.record(
     FileClientIdSchema,
     AppClientSchema
 )
@@ -44,7 +44,7 @@ const QuotaSchema = z.object({
 })
 
 const AppConfigSchema = z.object({
-    clients: AppClientsSchema,
+    clients: FileClientsSchema,
     quota: QuotaSchema.optional().default({ default: DEFAULT_USER_HOUR_QUOTA, whitelist: [], overrides: {} }),
 })
 
@@ -362,7 +362,7 @@ function parserHandler ({ processRequestOptions } = {}) {
  * For server-side tasks, pass `userId` from a trusted server context.
  *
  * @param {object} keystone - Keystone app instance
- * @param {object} appClients - parsed FILE_UPLOAD_CONFIG clients map
+ * @param {object} fileClients - parsed FILE_UPLOAD_CONFIG clients map
  * @param {Array}  files      - array of { createReadStream, filename, mimetype, encoding, size, filepath? }
  * @param {object} meta       - validated upload meta (dv, sender, fileClientId, modelNames, organization?, …)
  * @param {string} userId     - ID of the user owning the upload (caller is responsible for verifying identity)
@@ -370,9 +370,9 @@ function parserHandler ({ processRequestOptions } = {}) {
  * @param {object} [req] - optional express request, passed to GQLError for logging
  * @returns {Promise<Array>}  - array of { id, signature, originalFilename, … }
  */
-async function processFileUpload ({ keystone, appClients, files, meta, userId, inlineAttach, req }) {
-    const appClient = appClients?.[meta.fileClientId]
-    if (!appClient) throw new GQLError(ERRORS.INVALID_APP_ID, { req })
+async function processFileUpload ({ keystone, fileClients, files, meta, userId, inlineAttach, req }) {
+    const fileClient = fileClients?.[meta.fileClientId]
+    if (!fileClient) throw new GQLError(ERRORS.INVALID_APP_ID, { req })
 
     const fileAdapter = new FileAdapter(meta['fileClientId'])
     const context = keystone.createContext({ skipAccessControl: true })
@@ -435,7 +435,7 @@ async function processFileUpload ({ keystone, appClients, files, meta, userId, i
             id: file.id,
             signature: jwt.sign(
                 { id: file.id, mimetype: files[index].mimetype, size: String(files[index].size), ...file.fileMeta.meta },
-                appClient.secret,
+                fileClient.secret,
                 { expiresIn: '5m', algorithm: 'HS256' }
             ),
             originalFilename: file.fileMeta.originalFilename,
@@ -471,13 +471,13 @@ async function processFileUpload ({ keystone, appClients, files, meta, userId, i
                 id: updated.id,
                 signature: jwt.sign(
                     { id: updated.id, mimetype: files[index].mimetype, size: String(files[index].size), ...fileMeta.meta },
-                    appClient.secret,
+                    fileClient.secret,
                     { expiresIn: '5m', algorithm: 'HS256' }
                 ),
                 attached: true,
                 publicSignature: jwt.sign(
                     updated.fileMeta,
-                    appClient.secret,
+                    fileClient.secret,
                     { expiresIn: '5m', algorithm: 'HS256' }
                 ),
             }
@@ -487,17 +487,17 @@ async function processFileUpload ({ keystone, appClients, files, meta, userId, i
     return result
 }
 
-function fileStorageHandler ({ keystone, appClients }) {
+function fileStorageHandler ({ keystone, fileClients }) {
     return async function (req, res, next) {
         const { [fileMetaSymbol]: meta, files, inlineAttach } = req
 
-        if (!(meta['fileClientId'] in (appClients || {}))) {
+        if (!(meta['fileClientId'] in (fileClients || {}))) {
             const error = new GQLError(ERRORS.INVALID_APP_ID, { req })
             return next(error)
         }
 
         try {
-            const result = await processFileUpload({ keystone, appClients, files, meta, userId: req.user.id, inlineAttach, req })
+            const result = await processFileUpload({ keystone, fileClients, files, meta, userId: req.user.id, inlineAttach, req })
             res.json({ data: { files: result } })
         } catch (err) {
             next(err)
@@ -505,7 +505,7 @@ function fileStorageHandler ({ keystone, appClients }) {
     }
 }
 
-function fileShareHandler ({ keystone, appClients }) {
+function fileShareHandler ({ keystone, fileClients }) {
     return async function (req, res, next) {
         const {
             success,
@@ -519,11 +519,11 @@ function fileShareHandler ({ keystone, appClients }) {
 
         const { id, fileClientId, user, modelNames, dv, sender } = data
 
-        if (!(fileClientId in (appClients || {}))) {
+        if (!(fileClientId in (fileClients || {}))) {
             return next(new GQLError(ERRORS.INVALID_APP_ID, { req }))
         }
 
-        const appClient = appClients[fileClientId]
+        const fileClient = fileClients[fileClientId]
 
         const context = keystone.createContext({ skipAccessControl: true })
         const fileRecord = await FileRecord
@@ -578,7 +578,7 @@ function fileShareHandler ({ keystone, appClients }) {
                     id: sharedFile.id,
                     signature: jwt.sign(
                         { id: sharedFile.id, mimetype: fileRecord.fileMimeType, size: fileRecord.fileSize, ...sharedFile.fileMeta.meta },
-                        appClient.secret,
+                        fileClient.secret,
                         { expiresIn: '5m', algorithm: 'HS256' }
                     ),
                 },
@@ -597,21 +597,21 @@ function fileShareHandler ({ keystone, appClients }) {
  *   verified signature payload (HMAC + 5m TTL).
  *
  * @param {object} keystone - Keystone app instance
- * @param {object} appClients - parsed FILE_UPLOAD_CONFIG clients map
+ * @param {object} fileClients - parsed FILE_UPLOAD_CONFIG clients map
  * @param {object} payload - { modelName, itemId, signature, fileClientId, dv, sender }
  * @param {string} [userId] - optional explicit owner id (must match signature user when set)
  * @param {object} [req] - optional express request, passed to GQLError for logging
  * @returns {Promise<{ signature: string }>} - public signature with full file meta
  */
-async function processFileAttach ({ keystone, appClients, payload, userId, req }) {
+async function processFileAttach ({ keystone, fileClients, payload, userId, req }) {
     const { modelName, itemId, signature, fileClientId, dv, sender } = payload
 
-    const appClient = appClients?.[fileClientId]
-    if (!appClient) throw new GQLError(ERRORS.INVALID_APP_ID, { req })
+    const fileClient = fileClients?.[fileClientId]
+    if (!fileClient) throw new GQLError(ERRORS.INVALID_APP_ID, { req })
 
     let decryptedData
     try {
-        decryptedData = await jwt.verify(signature, appClient.secret, { algorithm: 'HS256' })
+        decryptedData = await jwt.verify(signature, fileClient.secret, { algorithm: 'HS256' })
     } catch (e) {
         throw new GQLError(ERRORS.INVALID_PAYLOAD, { req })
     }
@@ -665,13 +665,13 @@ async function processFileAttach ({ keystone, appClients, payload, userId, req }
     return {
         signature: jwt.sign(
             file.fileMeta,
-            appClient.secret,
+            fileClient.secret,
             { expiresIn: '5m', algorithm: 'HS256' }
         ),
     }
 }
 
-function fileAttachHandler ({ keystone, appClients }) {
+function fileAttachHandler ({ keystone, fileClients }) {
     return async function (req, res, next) {
         const {
             success,
@@ -688,7 +688,7 @@ function fileAttachHandler ({ keystone, appClients }) {
             const sessionUserId = req.user && req.user.deletedAt === null ? req.user.id : undefined
             const file = await processFileAttach({
                 keystone,
-                appClients,
+                fileClients,
                 payload: data,
                 userId: sessionUserId,
                 req,

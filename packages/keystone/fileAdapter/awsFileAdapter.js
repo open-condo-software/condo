@@ -8,7 +8,7 @@ const { get, isEmpty, isString, isNil } = require('lodash')
 
 const conf = require('@open-condo/config')
 const { SERVER_URL, AWS_CONFIG } = require('@open-condo/config')
-const { getAppClients, parseEnvClients } = require('@open-condo/files/appClients')
+const { getFileClients, parseEnvFileClients } = require('@open-condo/files/fileClients')
 const { getLogger } = require('@open-condo/keystone/logging')
 
 const { UUID_REGEXP } = require('./constants')
@@ -170,7 +170,7 @@ class AwsFileAdapter {
         return `${id}${path.extname(originalFilename).replace(forbiddenCharacters, '')}`
     }
 
-    publicUrl ({ filename, originalFilename, ...props }, user, appClients) {
+    publicUrl ({ filename, originalFilename, ...props }, user, fileClients) {
         let folder = this.folder
         let sign
         if ('meta' in props && props['meta']['fileClientId']) {
@@ -178,7 +178,7 @@ class AwsFileAdapter {
             if (!conf['FILE_SECRET']) {
                 throw new Error('FILE_SECRET is not configured')
             }
-            const clients = appClients || parseEnvClients()
+            const clients = fileClients || parseEnvFileClients()
             sign = jwt.sign({ id: props.id, filename, fileClientId: folder, user }, clients[folder]?.secret || conf['FILE_SECRET'], { expiresIn: '1h', algorithm: 'HS256' })
         }
 
@@ -302,15 +302,15 @@ const awsRouterHandler = ({ keystone }) => {
                 const pathArgs = req.path.split('/')
                 const appId = pathArgs[pathArgs.length - 2]
                 const { sign } = req.query
-                const appClients = await getAppClients()
+                const fileClients = await getFileClients()
 
-                if (!(appId in appClients)) {
+                if (!(appId in fileClients)) {
                     res.status(404)
                     return res.end()
                 }
 
                 try {
-                    jwt.verify(sign, appClients[appId].secret, { algorithms: ['HS256'] })
+                    jwt.verify(sign, fileClients[appId].secret, { algorithms: ['HS256'] })
                 } catch (e) {
                     res.status(410)
                     return res.end()

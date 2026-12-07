@@ -4,10 +4,10 @@ const conf = require('@open-condo/config')
 const { expressErrorHandler } = require('@open-condo/keystone/utils/errors/expressErrorHandler')
 
 const {
-    getAppClients,
+    getFileClients,
     getClientsSource,
     SOURCE_DATABASE,
-} = require('./appClients')
+} = require('./fileClients')
 const {
     RedisGuard,
     authHandler,
@@ -74,7 +74,7 @@ class FileMiddleware {
             return null
         }
 
-        await getAppClients({ keystone })
+        await getFileClients({ keystone })
 
         // nosemgrep: javascript.express.security.audit.express-check-csurf-middleware-usage.express-check-csurf-middleware-usage
         const app = express()
@@ -84,13 +84,13 @@ class FileMiddleware {
         const quota = this.quota
         const processRequestOptions = this.processRequestOptions
 
-        // Clients come from getAppClients: FILE_UPLOAD_CONFIG in env mode.
+        // Clients come from getFileClients: FILE_UPLOAD_CONFIG in env mode.
         // In database mode the value is the Redis map, filled on a miss from the env clients overlaid with enabled FileUploadClient rows.
         const withResolvedFileClients = (expressHandler) => {
             return async (req, res, next) => {
                 try {
-                    const appClients = await getAppClients({ keystone })
-                    return await expressHandler({ keystone, appClients })(req, res, next)
+                    const fileClients = await getFileClients({ keystone })
+                    return await expressHandler({ keystone, fileClients })(req, res, next)
                 } catch (err) {
                     next(err)
                 }

@@ -1,4 +1,4 @@
-const { clearAppClientsCache } = require('@open-condo/files/appClients')
+const { rewriteFileClientsCache } = require('@open-condo/files/fileClients')
 const { AppClientSchema, FileClientIdSchema } = require('@open-condo/files/utils')
 const { userIsAdminOrIsSupport } = require('@open-condo/keystone/access')
 const { GQLError, GQLErrorCode: { BAD_USER_INPUT } } = require('@open-condo/keystone/errors')
@@ -80,7 +80,7 @@ const FileUploadClient = new GQLListSchema('FileUploadClient', {
     },
     hooks: {
         afterChange: async () => {
-            await clearAppClientsCache()
+            await rewriteFileClientsCache()
         },
     },
     plugins: [uuided(), versioned(), tracked(), softDeleted(), dvAndSender(), historical()],

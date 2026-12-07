@@ -7,8 +7,8 @@ const FormData = require('form-data')
 const jwt = require('jsonwebtoken')
 
 const conf = require('@open-condo/config')
-const { clearAppClientsCache } = require('@open-condo/files/appClients')
-const { AppClientsTests } = require('@open-condo/files/appClients.test')
+const { clearFileClientsCache } = require('@open-condo/files/fileClients')
+const { FileClientsTests } = require('@open-condo/files/fileClients.test')
 const { FileMiddlewareTests } = require('@open-condo/files/fileMiddleware.test')
 const {
     FileUploadClient,
@@ -35,7 +35,7 @@ describe('external file middleware utils', () => {
 })
 
 describe('app clients resolver', () => {
-    AppClientsTests()
+    FileClientsTests()
 })
 
 describe('FILE_UPLOAD_CLIENTS_SOURCE=database', () => {
@@ -67,7 +67,7 @@ describe('FILE_UPLOAD_CLIENTS_SOURCE=database', () => {
 
     afterEach(async () => {
         try {
-            await clearAppClientsCache()
+            await clearFileClientsCache()
         } finally {
             restoreSource()
         }

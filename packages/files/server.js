@@ -7,7 +7,7 @@ const conf = require('@open-condo/config')
 const { fetch } = require('@open-condo/keystone/fetch')
 const { getSchemaCtx } = require('@open-condo/keystone/schema')
 
-const { getAppClients } = require('./appClients')
+const { getFileClients } = require('./fileClients')
 const {
     createHttpResponseError,
     parseAndValidateFileMetaSignature,
@@ -18,7 +18,7 @@ const {
 
 
 async function getClientSecret (fileClientId) {
-    const secret = (await getAppClients())?.[fileClientId]?.secret
+    const secret = (await getFileClients())?.[fileClientId]?.secret
     if (!secret) throw new Error(`Unknown fileClientId "${fileClientId}"`)
     return secret
 }
@@ -107,7 +107,7 @@ async function uploadFilesFromServer ({
 
     if (skipAccessControl) {
         const { keystone } = await getSchemaCtx('FileRecord')
-        const appClients = await getAppClients({ keystone })
+        const fileClients = await getFileClients({ keystone })
 
         const normalizedFiles = files.map((file) => {
             let createReadStream
@@ -127,7 +127,7 @@ async function uploadFilesFromServer ({
             }
         })
 
-        return processFileUpload({ keystone, appClients, files: normalizedFiles, meta, userId, inlineAttach: attach })
+        return processFileUpload({ keystone, fileClients, files: normalizedFiles, meta, userId, inlineAttach: attach })
     }
 
     const baseUrl = serverUrl || getServerUrl()
@@ -216,9 +216,9 @@ async function attachFileFromServer ({
 
     if (skipAccessControl) {
         const { keystone } = await getSchemaCtx('FileRecord')
-        const appClients = await getAppClients({ keystone })
+        const fileClients = await getFileClients({ keystone })
 
-        return processFileAttach({ keystone, appClients, payload, userId })
+        return processFileAttach({ keystone, fileClients, payload, userId })
     }
 
     const baseUrl = serverUrl || getServerUrl()

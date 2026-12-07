@@ -3,9 +3,9 @@ const { getKVClient } = require('@open-condo/keystone/kv')
 const { getLogger } = require('@open-condo/keystone/logging')
 const { find } = require('@open-condo/keystone/schema')
 
-const logger = getLogger('file-app-clients')
+const logger = getLogger('file-clients')
 
-const CACHE_TTL_SEC = 60
+const CACHE_TTL_SEC = 60 * 60
 const SOURCE_ENV = 'env'
 const SOURCE_DATABASE = 'database'
 
@@ -33,7 +33,7 @@ function getCacheClient () {
     return getKVClient('file-upload-clients', 'regular') || null
 }
 
-function parseEnvClients () {
+function parseEnvFileClients () {
     const raw = conf['FILE_UPLOAD_CONFIG']
     if (!raw) {
         return {}
@@ -66,7 +66,7 @@ function parseEnvClients () {
  * @param {Array<{ clientId: string, secret: string, name?: string }>} dbRows
  * @returns {Record<string, { secret: string, name?: string }>}
  */
-function mergeAppClients (envClients, dbRows) {
+function mergeFileClients (envClients, dbRows) {
     const result = { ...(envClients || {}) }
 
     for (const row of dbRows || []) {
@@ -93,7 +93,19 @@ function parseCachedClients (raw) {
     }
 }
 
-async function clearAppClientsCache () {
+async function readCachedClients () {
+    const client = getCacheClient()
+    if (!client) return null
+    return parseCachedClients(await client.get(CACHE_KEY))
+}
+
+async function writeCachedClients (clients) {
+    const client = getCacheClient()
+    if (!client) return
+    await client.set(CACHE_KEY, JSON.stringify(clients), 'EX', CACHE_TTL_SEC)
+}
+
+async function clearFileClientsCache () {
     refreshPromise = null
     const client = getCacheClient()
     if (!client) return
@@ -104,17 +116,31 @@ async function clearAppClientsCache () {
     }
 }
 
+// Env clients, then enabled non-deleted FileUploadClient rows on top.
+async function rewriteFileClientsCache () {
+    refreshPromise = null
+    if (getClientsSource() !== SOURCE_DATABASE) return null
+
+    try {
+        const clients = await loadClientsFromDatabase()
+        await writeCachedClients(clients)
+        return clients
+    } catch (err) {
+        logger.error({ msg: 'Failed to rewrite file upload clients cache', err })
+        return null
+    }
+}
+
 async function loadClientsFromDatabase () {
-    const envClients = parseEnvClients()
+    const envClients = parseEnvFileClients()
     const rows = await find('FileUploadClient', {
         isEnabled: true,
         deletedAt: null,
     })
-    return mergeAppClients(envClients, rows)
+    return mergeFileClients(envClients, rows)
 }
 
-async function refreshAppClientsCache () {
-    const client = getCacheClient()
+async function refreshFileClientsCache () {
     let clients
     try {
         clients = await loadClientsFromDatabase()
@@ -123,12 +149,10 @@ async function refreshAppClientsCache () {
         throw err
     }
 
-    if (client) {
-        try {
-            await client.set(CACHE_KEY, JSON.stringify(clients), 'EX', CACHE_TTL_SEC)
-        } catch (err) {
-            logger.error({ msg: 'Failed to store file upload clients cache', err })
-        }
+    try {
+        await writeCachedClients(clients)
+    } catch (err) {
+        logger.error({ msg: 'Failed to store file upload clients cache', err })
     }
     return clients
 }
@@ -136,30 +160,28 @@ async function refreshAppClientsCache () {
 /**
  * Resolve the effective file clients map.
  * Environment clients are always the base.
- * In database mode, enabled FileUploadClient rows are applied after that.
- * The merged map is stored in key-value storage so every pod reads the same value.
+ * In database mode every read comes from the cached map. The database is queried only
+ * when that key is missing (process start or after the TTL). A FileUploadClient write
+ * rewrites the key immediately.
  *
  * @param {{ keystone?: object }} [_options]
  * @returns {Promise<Record<string, { secret: string, name?: string }>>}
  */
-async function getAppClients (_options = {}) {
+async function getFileClients (_options = {}) {
     if (getClientsSource() === SOURCE_ENV) {
-        return parseEnvClients()
+        return parseEnvFileClients()
     }
 
-    const client = getCacheClient()
-    if (client) {
-        try {
-            const cached = parseCachedClients(await client.get(CACHE_KEY))
-            if (cached) return cached
-        } catch (err) {
-            logger.error({ msg: 'Failed to read file upload clients cache', err })
-        }
+    try {
+        const cached = await readCachedClients()
+        if (cached) return cached
+    } catch (err) {
+        logger.error({ msg: 'Failed to read file upload clients cache', err })
     }
 
     if (refreshPromise) return refreshPromise
 
-    refreshPromise = refreshAppClientsCache().finally(() => {
+    refreshPromise = refreshFileClientsCache().finally(() => {
         refreshPromise = null
     })
 
@@ -172,8 +194,9 @@ module.exports = {
     SOURCE_ENV,
     SOURCE_DATABASE,
     getClientsSource,
-    parseEnvClients,
-    mergeAppClients,
-    clearAppClientsCache,
-    getAppClients,
+    parseEnvFileClients,
+    mergeFileClients,
+    clearFileClientsCache,
+    rewriteFileClientsCache,
+    getFileClients,
 }

@@ -4,10 +4,10 @@ const omit = require('lodash/omit')
 
 const conf = require('@open-condo/config')
 const {
-    getAppClients,
+    getFileClients,
     getClientsSource,
     SOURCE_DATABASE,
-} = require('@open-condo/files/appClients')
+} = require('@open-condo/files/fileClients')
 const { attachFileFromServer } = require('@open-condo/files/server')
 const { validateFileUploadSignature } = require('@open-condo/files/utils')
 const { GQLError, GQLErrorCode: { INTERNAL_ERROR, BAD_USER_INPUT, FORBIDDEN } } = require('@open-condo/keystone/errors')
@@ -59,8 +59,8 @@ class CustomFile extends FileWithUTF8Name.implementation {
         return Boolean(conf['FILE_UPLOAD_CONFIG']) || getClientsSource() === SOURCE_DATABASE
     }
 
-    _getAppClients () {
-        return getAppClients()
+    _getFileClients () {
+        return getFileClients()
     }
 
     _getFileNewFlowKey (listKey, context) {
@@ -94,8 +94,8 @@ class CustomFile extends FileWithUTF8Name.implementation {
             // nosemgrep: javascript.jsonwebtoken.security.audit.jwt-decode-without-verify.jwt-decode-without-verify
             const decoded = jwt.decode(signature)
             const fileClientId = decoded?.fileClientId || decoded?.meta?.fileClientId
-            const appClients = await this._getAppClients()
-            const clientSecret = fileClientId && appClients[fileClientId]?.secret
+            const fileClients = await this._getFileClients()
+            const clientSecret = fileClientId && fileClients[fileClientId]?.secret
             return clientSecret || this._fileSecret
         } catch {
             return this._fileSecret
@@ -137,10 +137,10 @@ class CustomFile extends FileWithUTF8Name.implementation {
                 }
 
                 const user = context?.req?.user || context?.authedItem || null
-                const appClients = await getAppClients()
+                const fileClients = await getFileClients()
 
                 return {
-                    publicUrl: this.fileAdapter.publicUrl(itemValues, user, appClients),
+                    publicUrl: this.fileAdapter.publicUrl(itemValues, user, fileClients),
                     ...itemValues,
                 }
             },
@@ -292,15 +292,17 @@ class CustomFile extends FileWithUTF8Name.implementation {
             attachResult = await res.json()
 
             if (!res.ok) {
-                if (attachResult?.errors && attachResult?.errors?.length > 0) {
+                const apiError = Array.isArray(attachResult?.errors) ? attachResult.errors[0] : null
+                if (apiError?.message) {
+                    const extensions = apiError.extensions || {}
                     throw new GQLError({
-                        message: attachResult.errors[0].message,
-                        code: res.statusCode,
-                        type: attachResult.errors[0].extensions.type,
+                        message: apiError.message,
+                        code: extensions.code || INTERNAL_ERROR,
+                        type: extensions.type || ERRORS.INTERNAL_ERROR.type,
                     }, context)
                 }
 
-                logger.error({ msg: 'fetch error', errors: attachResult.errors, attachResult })
+                logger.error({ msg: 'fetch error', errors: attachResult?.errors, attachResult, status: res.status })
                 throw new GQLError(ERRORS.INTERNAL_ERROR, context)
             }
 
