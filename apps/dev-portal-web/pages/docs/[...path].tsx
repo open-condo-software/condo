@@ -40,7 +40,7 @@ import type { MDXRemoteSerializeResult } from 'next-mdx-remote'
 
 
 const DOCS_ROOT_ENDPOINT = '/docs'
-const CARD_PADDING = '20px 24px 20px 0'
+const CARD_PADDING = '16px 16px 16px 0'
 const TITLE_GUTTER: RowProps['gutter'] = [40, 40]
 const FOOTER_GUTTER: RowProps['gutter'] = [40, 60]
 
