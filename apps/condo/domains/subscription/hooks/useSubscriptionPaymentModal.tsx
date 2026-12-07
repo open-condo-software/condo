@@ -1,3 +1,4 @@
+import { useGetOrganizationDetailsLazyQuery } from '@app/condo/gql'
 import { Row, Col, RowProps } from 'antd'
 import dayjs from 'dayjs'
 import getConfig from 'next/config'
@@ -5,7 +6,9 @@ import React, { useCallback, useMemo, useState } from 'react'
 
 import { useFeatureFlags } from '@open-condo/featureflags/FeatureFlagsContext'
 import { Copy } from '@open-condo/icons'
+import { getClientSideSenderInfo } from '@open-condo/miniapp-utils/helpers/sender'
 import { useIntl } from '@open-condo/next/intl'
+import { useOrganization } from '@open-condo/next/organization'
 import { Button, Card, Checkbox, Modal, Typography, Space, Alert } from '@open-condo/ui'
 
 import { useLayoutContext } from '@condo/domains/common/components/LayoutContext'
@@ -27,6 +30,8 @@ const TEST_SUBSCRIPTION_PAYMENT_REQUISITES = {
     tin: '9731062087', // ИНН получателя
     iec: '773101001', // КПП
     personalAccount: '40702810916540071538', // счет получателя
+    address: '123456, г. Москва, ул. Примерная, д. 1', // адрес поставщика
+    phone: '+7 (495) 123-45-67', // телефон поставщика
 }
 
 const TEST_CLOSING_DOCS_REQUISITES = {
@@ -58,6 +63,7 @@ const CUSTOM_CHECKBOXES_MOBILE_WRAPPER_GUTTER: RowProps['gutter'] = [0, 16]
 
 const CARD_EMOJI = '💳'
 const INVOICE_EMOJI = '📃'
+const SUBSCRIPTION_PAYMENT_PURPOSE = 'Л12'
 
 const RequisiteLine: React.FC<{ label: React.ReactNode, value: string, bold?: boolean }> = ({ label, value, bold }) => {
     return (
@@ -124,9 +130,16 @@ export const useSubscriptionPaymentModal = ({
     )
     const AmountToPayMessage = intl.formatMessage({ id: 'subscription.invoicePdf.amountToPay' })
 
+    const SupplierInnMessage = intl.formatMessage({ id: 'subscription.invoicePdf.tin' })
+    const SupplierIecMessage = intl.formatMessage({ id: 'subscription.invoicePdf.iec' })
+    const SupplierPhoneLabelMessage = intl.formatMessage({ id: 'subscription.invoicePdf.phone' })
+
+    const { organization } = useOrganization()
+    const [getOrganizationDetails] = useGetOrganizationDetailsLazyQuery({ fetchPolicy: 'cache-first' })
     const { breakpoints } = useLayoutContext()
 
     const [isOpenInvoiceModal, setIsOpenInvoiceModal] = useState<boolean>(false)
+    const [isPdfLoading, setIsPdfLoading] = useState<boolean>(false)
     const [invoice, setInvoice] = useState<Awaited<RegisterSubscriptionBundleReturnType>['result']['invoice'] | null>(null)
     const InvoiceModalTitleMessage = intl.formatMessage(
         { id: 'subscription.invoiceModal.title' },
@@ -161,16 +174,93 @@ export const useSubscriptionPaymentModal = ({
 
     const handleIssueInvoice = useCallback(async () => {
         const { isSuccessfully, result } = await registerSubscriptionContext({ paymentType: 'invoice' })
-        const invoice = result?.invoice || null
-        console.log('handleIssueInvoice::', {
-            result, invoice,
-        })
-        if (isSuccessfully && invoice) {
+        const invoiceData = result?.invoice || null
+        if (isSuccessfully && invoiceData) {
             setIsOpenInvoiceModal(true)
-            setInvoice(invoice)
+            setInvoice(invoiceData)
             closeModal()
         }
     }, [registerSubscriptionContext, closeModal, setIsOpenInvoiceModal])
+
+    const handlePrintPdf = useCallback(async () => {
+        setIsPdfLoading(true)
+        try {
+            let buyerName: string | undefined
+            let buyerDetails: string | undefined
+
+            if (organization?.id) {
+                try {
+                    const { data: orgDetailsData } = await getOrganizationDetails({
+                        variables: {
+                            data: {
+                                dv: 1,
+                                sender: getClientSideSenderInfo(),
+                                organization: { id: organization.id },
+                            },
+                        },
+                    })
+                    const extraDetails = orgDetailsData?.result?.extraOrganizationDetails
+                    if (extraDetails) {
+                        buyerName = extraDetails.name || organization.name
+                        const detailsParts = []
+                        if (extraDetails.tin) detailsParts.push(`${SupplierInnMessage} ${extraDetails.tin}`)
+                        if (extraDetails.iec) detailsParts.push(`${SupplierIecMessage} ${extraDetails.iec}`)
+                        const addressData = extraDetails.legalAddressMeta?.data
+                        if (addressData) {
+                            const addressParts = [
+                                addressData.region_with_type,
+                                addressData.area_with_type,
+                                addressData.city_with_type,
+                                addressData.settlement_with_type,
+                                addressData.street_with_type,
+                                addressData.house && addressData.house_type ? `${addressData.house_type} ${addressData.house}` : addressData.house,
+                                addressData.block && addressData.block_type ? `${addressData.block_type} ${addressData.block}` : addressData.block,
+                                addressData.flat && addressData.flat_type ? `${addressData.flat_type} ${addressData.flat}` : addressData.flat,
+                            ].filter(Boolean)
+                            const postalCode = addressData.postal_code
+                            const fullAddress = postalCode
+                                ? `${postalCode}, ${addressParts.join(', ')}`
+                                : addressParts.join(', ')
+                            if (fullAddress) detailsParts.push(fullAddress)
+                        } else if (extraDetails.legalAddress) {
+                            detailsParts.push(extraDetails.legalAddress)
+                        }
+                        if (detailsParts.length > 0) buyerDetails = detailsParts.join(', ')
+                    }
+                } catch (e) {
+                    // fallback to organization name without extra details
+                    buyerName = organization.name
+                }
+            }
+
+            const docDefinition = createInvoiceDocDefinition({
+                number: invoice?.number,
+                publishedAt: invoice?.publishedAt || invoice?.createdAt,
+                toPay: invoice?.toPay,
+                currencyCode: invoice?.currencyCode,
+                rows: invoice?.rows?.map(row => ({
+                    name: row.name,
+                    count: row.count,
+                    measure: row.measure,
+                    toPay: row.toPay,
+                })),
+                supplierName: SUBSCRIPTION_PAYMENT_REQUISITES.name,
+                supplierDetails: [
+                    `${SupplierInnMessage} ${SUBSCRIPTION_PAYMENT_REQUISITES.tin}, ${SupplierIecMessage} ${SUBSCRIPTION_PAYMENT_REQUISITES.iec}`,
+                    SUBSCRIPTION_PAYMENT_REQUISITES.address,
+                    SUBSCRIPTION_PAYMENT_REQUISITES.phone && `${SupplierPhoneLabelMessage} ${SUBSCRIPTION_PAYMENT_REQUISITES.phone}`,
+                ].filter(Boolean).join(', '),
+                buyerName,
+                buyerDetails,
+                requisites: SUBSCRIPTION_PAYMENT_REQUISITES,
+                intl,
+            })
+            const pdfDoc = await generatePDF(docDefinition)
+            pdfDoc.download(`invoice-${Date.now()}.pdf`)
+        } finally {
+            setIsPdfLoading(false)
+        }
+    }, [getOrganizationDetails, intl, invoice, organization, SupplierInnMessage, SupplierIecMessage, SupplierPhoneLabelMessage])
 
     const PaymentModal = useMemo(() => {
         if (hidePaidFeatures) return null
@@ -344,14 +434,14 @@ export const useSubscriptionPaymentModal = ({
         const isSmallScreen = !breakpoints.DESKTOP_SMALL
         const showQR = hasQRCodeProvider()
         const qrCodeValue = showQR
-            ? getQRCodeValue({ purpose: 'Л12', sum: '1', requisites: SUBSCRIPTION_PAYMENT_REQUISITES })
+            ? getQRCodeValue({ purpose: SUBSCRIPTION_PAYMENT_PURPOSE, sum: invoice?.toPay || '1', requisites: SUBSCRIPTION_PAYMENT_REQUISITES })
             : null
         const InvoiceAmountParts = invoice?.toPay ? intl.formatNumberToParts(parseFloat(invoice.toPay), { style: 'currency', currency: invoice?.currencyCode }) : []
 
         return (
             <Modal
                 width='big'
-                open={isOpenInvoiceModal || true}
+                open={isOpenInvoiceModal}
                 onCancel={() => {
                     setIsOpenInvoiceModal(false)
                     closeModal()
@@ -377,26 +467,8 @@ export const useSubscriptionPaymentModal = ({
                     <Button
                         key='printPdf'
                         type='primary'
-                        onClick={async () => {
-                            const docDefinition = createInvoiceDocDefinition({
-                                number: invoice?.number,
-                                publishedAt: invoice?.publishedAt || invoice?.createdAt,
-                                toPay: invoice?.toPay,
-                                currencyCode: invoice?.currencyCode,
-                                rows: invoice?.rows?.map(row => ({
-                                    name: row.name,
-                                    count: row.count,
-                                    measure: row.measure,
-                                    toPay: row.toPay,
-                                })),
-                                supplierName: SUBSCRIPTION_PAYMENT_REQUISITES.name,
-                                supplierDetails: `ИНН ${SUBSCRIPTION_PAYMENT_REQUISITES.tin}, КПП ${SUBSCRIPTION_PAYMENT_REQUISITES.iec}`,
-                                requisites: SUBSCRIPTION_PAYMENT_REQUISITES,
-                                intl,
-                            })
-                            const pdfDoc = await generatePDF(docDefinition)
-                            pdfDoc.download(`invoice-${Date.now()}.pdf`)
-                        }}
+                        loading={isPdfLoading}
+                        onClick={handlePrintPdf}
                     >
                         {DownloadPdfMessage}
                     </Button>,
@@ -418,7 +490,7 @@ export const useSubscriptionPaymentModal = ({
                                                 <Col span={24}>
                                                     <Row gutter={[0, 16]}>
                                                         <Col span={24}>
-                                                            <RequisiteLine label={PaymentPurposeMessage} value='Л12' bold />
+                                                            <RequisiteLine label={PaymentPurposeMessage} value={SUBSCRIPTION_PAYMENT_PURPOSE} bold />
                                                         </Col>
                                                         <Col span={24}>
                                                             <RequisiteLine label={BankNameLabelMessage} value={SUBSCRIPTION_PAYMENT_REQUISITES.bankName} />
@@ -535,7 +607,9 @@ export const useSubscriptionPaymentModal = ({
     }, [
         breakpoints,
         closeModal,
+        handlePrintPdf,
         invoice,
+        isPdfLoading,
         isOpenInvoiceModal,
         InvoiceModalTitleMessage,
         InvoiceModalDescriptionMessage,

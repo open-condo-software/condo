@@ -3523,6 +3523,7 @@
   "subscription.invoicePdf.terms.releaseUponPayment": "El producto se entrega tras la recepción del pago en la cuenta del Proveedor, por recogida propia, con poder notarial e identificación.",
   "subscription.invoicePdf.sign.head": "Director",
   "subscription.invoicePdf.sign.accountant": "Contable",
+  "subscription.invoicePdf.phone": "tel.",
   "subscription.invoicePdf.amountToPay": "Importe a pagar",
   "subscription.payment.success.notification.title": "🎉 Enhorabuena por la compra del plan",
   "subscription.payment.success.notification.description": "Se renovará automáticamente",

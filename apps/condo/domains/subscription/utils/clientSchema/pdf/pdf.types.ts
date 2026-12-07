@@ -16,6 +16,8 @@ export interface InvoicePdfRequisites {
     tin?: string
     iec?: string
     personalAccount?: string
+    address?: string
+    phone?: string
 }
 
 export interface InvoicePdfData {
