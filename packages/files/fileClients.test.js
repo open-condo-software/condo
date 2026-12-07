@@ -1,11 +1,11 @@
 const {
-    mergeAppClients,
-    SOURCE_ENV,
+    mergeFileClients,
     SOURCE_DATABASE,
-} = require('./appClients')
+    SOURCE_ENV,
+} = require('./fileClients')
 
-const AppClientsTests = () => {
-    describe('appClients merge', () => {
+const FileClientsTests = () => {
+    describe('fileClients merge', () => {
         test('db secret wins for the same clientId', () => {
             const envClients = {
                 condo: { secret: 'env-secret-value', name: 'env-name' },
@@ -13,7 +13,7 @@ const AppClientsTests = () => {
             const dbRows = [
                 { clientId: 'condo', secret: 'db-secret-value', name: 'db-name' },
             ]
-            expect(mergeAppClients(envClients, dbRows)).toEqual({
+            expect(mergeFileClients(envClients, dbRows)).toEqual({
                 condo: { secret: 'db-secret-value', name: 'db-name' },
             })
         })
@@ -25,7 +25,7 @@ const AppClientsTests = () => {
             const dbRows = [
                 { clientId: 'miniapp', secret: 'miniapp-secret' },
             ]
-            expect(mergeAppClients(envClients, dbRows)).toEqual({
+            expect(mergeFileClients(envClients, dbRows)).toEqual({
                 condo: { secret: 'env-secret-value' },
                 miniapp: { secret: 'miniapp-secret' },
             })
@@ -35,7 +35,7 @@ const AppClientsTests = () => {
             const envClients = {
                 condo: { secret: 'env-secret-value' },
             }
-            expect(mergeAppClients(envClients, [])).toEqual({
+            expect(mergeFileClients(envClients, [])).toEqual({
                 condo: { secret: 'env-secret-value' },
             })
         })
@@ -46,7 +46,7 @@ const AppClientsTests = () => {
             const envClients = {
                 condo: { secret: 'env-only-secret' },
             }
-            expect(mergeAppClients(envClients, null)).toEqual({
+            expect(mergeFileClients(envClients, null)).toEqual({
                 condo: { secret: 'env-only-secret' },
             })
         })
@@ -58,7 +58,7 @@ const AppClientsTests = () => {
             const dbRows = [
                 { clientId: 'condo', secret: 'db-secret-value' },
             ]
-            expect(mergeAppClients(envClients, dbRows)).toEqual({
+            expect(mergeFileClients(envClients, dbRows)).toEqual({
                 condo: { secret: 'db-secret-value' },
             })
         })
@@ -71,7 +71,7 @@ const AppClientsTests = () => {
                 { secret: 'no-id-secret' },
                 { clientId: 'ok', secret: 'ok-secret-value' },
             ]
-            expect(mergeAppClients(envClients, dbRows)).toEqual({
+            expect(mergeFileClients(envClients, dbRows)).toEqual({
                 condo: { secret: 'env-secret-value' },
                 ok: { secret: 'ok-secret-value' },
             })
@@ -79,4 +79,4 @@ const AppClientsTests = () => {
     })
 }
 
-module.exports = { AppClientsTests }
+module.exports = { FileClientsTests }
