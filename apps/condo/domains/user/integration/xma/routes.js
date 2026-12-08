@@ -185,7 +185,7 @@ class XmaRoutes {
     _processError (res, error, next) {
         logger.error({ msg: 'xmaAuth error', reqId: res.req.id, err: error })
 
-        throw error
+        return next(error)
     }
     
     _validateBotId (req) {
