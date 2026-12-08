@@ -1,3 +1,5 @@
+const fs = require('fs')
+
 const express = require('express')
 
 const conf = require('@open-condo/config')
@@ -68,13 +70,11 @@ class FileMiddleware {
         return Boolean(clients)
     }
 
-    async prepareMiddleware ({ keystone }) {
+    prepareMiddleware ({ keystone }) {
         if (!this.shouldEnableMiddleware()) {
             console.warn('File upload config not set, disabling v2 upload')
             return null
         }
-
-        await getFileClients({ keystone })
 
         // nosemgrep: javascript.express.security.audit.express-check-csurf-middleware-usage.express-check-csurf-middleware-usage
         const app = express()
@@ -88,12 +88,18 @@ class FileMiddleware {
         // In database mode the value is the Redis map, filled on a miss from the env clients overlaid with enabled FileUploadClient rows.
         const withResolvedFileClients = (expressHandler) => {
             return async (req, res, next) => {
+                let fileClients
                 try {
-                    const fileClients = await getFileClients({ keystone })
-                    return await expressHandler({ keystone, fileClients })(req, res, next)
+                    fileClients = await getFileClients({ keystone })
                 } catch (err) {
-                    next(err)
+                    const files = Array.isArray(req.files) ? req.files : []
+                    await Promise.all(files.map((file) => {
+                        if (!file?.filepath) return null
+                        return fs.promises.unlink(file.filepath).catch(() => {})
+                    }))
+                    return next(err)
                 }
+                return expressHandler({ keystone, fileClients })(req, res, next)
             }
         }
 
