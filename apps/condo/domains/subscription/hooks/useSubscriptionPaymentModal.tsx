@@ -14,6 +14,7 @@ import { Button, Card, Checkbox, Modal, Typography, Space, Alert } from '@open-c
 
 import { useLayoutContext } from '@condo/domains/common/components/LayoutContext'
 import { UI_HIDE_PAID_FEATURES } from '@condo/domains/common/constants/featureflags'
+import { SUBSCRIPTION_PLAN_TYPE_SERVICE } from '@condo/domains/subscription/constants'
 
 import styles from './useSubscriptionPaymentModal.module.css'
 
@@ -129,11 +130,17 @@ export const useSubscriptionPaymentModal = ({
     const [invoice, setInvoice] = useState<Awaited<RegisterSubscriptionBundleReturnType>['result']['invoice'] | null>(null)
     const [subscriptionContexts, setSubscriptionContexts] = useState<Awaited<RegisterSubscriptionBundleReturnType>['result']['subscriptionContexts'] | null>(null)
 
-    const codeNames = useMemo(() =>
-        (subscriptionContexts
-            ?.map(ctx => (ctx as unknown as { subscriptionPlanPricingRule?: { codeName?: string } | null }).subscriptionPlanPricingRule?.codeName)
-            .filter(Boolean) as string[]
-        ) || []
+    const codeNames = useMemo(() => (subscriptionContexts ?? [])
+        .map(ctx => ({
+            codeName: ctx.subscriptionPlanPricingRule?.codeName ?? '',
+            isServicePlan: ctx.subscriptionPlan?.planType === SUBSCRIPTION_PLAN_TYPE_SERVICE,
+        }))
+        .filter(({ codeName }) => codeName)
+        .sort((a, b) => {
+            if (a.isServicePlan !== b.isServicePlan) return a.isServicePlan ? -1 : 1
+            return a.codeName.localeCompare(b.codeName)
+        })
+        .map(({ codeName }) => codeName)
     , [subscriptionContexts])
 
     const invoiceNumberWithCodes = useMemo(() => {

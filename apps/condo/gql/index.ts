@@ -6442,6 +6442,10 @@ export const RegisterSubscriptionContextsDocument = gql`
       endAt
       isTrial
       status
+      subscriptionPlan {
+        id
+        planType
+      }
       subscriptionPlanPricingRule {
         id
         codeName
