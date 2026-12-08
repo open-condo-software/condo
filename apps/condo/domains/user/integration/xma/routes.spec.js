@@ -235,7 +235,9 @@ describe('XmaRoutes', () => {
             const { req, res, next } = createMockReqResNext({ redirectUrl: ALLOWED_REDIRECT_URLS[0], userType: RESIDENT, xmaAuthData: MOCK_XMA_AUTH_DATA_QP })
             const error = new Error('session store unavailable')
             req.session.save.mockImplementationOnce(done => done(error))
-            await expect(routes.completeAuth(req, res, next)).rejects.toBe(error)
+            await routes.completeAuth(req, res, next)
+            expect(next).toHaveBeenCalledTimes(1)
+            expect(next).toHaveBeenCalledWith(error)
             expect(res.redirect).not.toHaveBeenCalled()
         })
 
@@ -263,15 +265,16 @@ describe('XmaRoutes', () => {
                 isSupport: true,
             })
 
-            await expectToThrowRawGQLError(async () => {
-                await routes.completeAuth(req, res, next)
-            }, ERRORS.SUPER_USERS_NOT_ALLOWED)
+            await routes.completeAuth(req, res, next)
+            expect(next).toHaveBeenCalledWith(expect.objectContaining({
+                extensions: expect.objectContaining({ type: ERRORS.SUPER_USERS_NOT_ALLOWED.type }),
+            }))
 
             expect(res.redirect).not.toHaveBeenCalled()
         })
     })
 
-    describe('_validateParameters', () => {
+    describe('startAuth validation failures', () => {
 
         const testCases = [
             {
@@ -307,9 +310,11 @@ describe('XmaRoutes', () => {
         test.each(testCases)('$name', async ({ reqResNextParams, expectedError, beforeCall }) => {
             const { req, res, next } = createMockReqResNext(reqResNextParams)
             await beforeCall?.()
-            await expectToThrowRawGQLError(async () => {
-                await routes._validateParameters(req, res, next)
-            }, expectedError)
+            await routes.startAuth(req, res, next)
+            expect(next).toHaveBeenCalledTimes(1)
+            expect(next).toHaveBeenCalledWith(expect.objectContaining({
+                extensions: expect.objectContaining({ type: expectedError.type, code: expectedError.code }),
+            }))
             expect(res.redirect).not.toHaveBeenCalled()
         })
     })
