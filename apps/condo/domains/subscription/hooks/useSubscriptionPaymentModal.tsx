@@ -1,5 +1,6 @@
 import { useGetOrganizationDetailsLazyQuery } from '@app/condo/gql'
 import { Row, Col, RowProps } from 'antd'
+import classNames from 'classnames'
 import dayjs from 'dayjs'
 import getConfig from 'next/config'
 import React, { useCallback, useMemo, useState } from 'react'
@@ -14,8 +15,11 @@ import { Button, Card, Checkbox, Modal, Typography, Space, Alert } from '@open-c
 import { useLayoutContext } from '@condo/domains/common/components/LayoutContext'
 import { UI_HIDE_PAID_FEATURES } from '@condo/domains/common/constants/featureflags'
 
+import styles from './useSubscriptionPaymentModal.module.css'
+
 import { createInvoiceDocDefinition, generatePDF } from '../utils/clientSchema/pdf'
 import { getQRCodeValue, QRCodeComponent as CountryQRCode, hasQRCodeProvider } from '../utils/clientSchema/qrCode'
+
 
 import type { RegisterSubscriptionBundleReturnType } from './useActivateSubscriptions'
 
@@ -49,15 +53,15 @@ const INVOICE_EMOJI = '📃'
 
 const RequisiteLine: React.FC<{ label: React.ReactNode, value: string, bold?: boolean }> = ({ label, value, bold }) => {
     return (
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-            <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, width: '100%' }}>
-                <div style={{ display: 'inline-flex', textWrap: 'nowrap', flexShrink: 0 }}>
+        <div className={styles.requisiteLine}>
+            <div className={styles.requisiteLineContent}>
+                <div className={styles.requisiteLineLabel}>
                     <Typography.Text size='medium' strong={!!bold} type='secondary'>
                         {label}
                     </Typography.Text>
                 </div>
-                <div style={{ flex: 1, borderBottom: '1px solid #E1E5ED', minWidth: 20 }}></div>
-                <div style={{ display: 'inline-flex', textAlign: 'end' }}>
+                <div className={styles.requisiteLineDivider}></div>
+                <div className={styles.requisiteLineValue}>
                     <Typography.Text size='medium' strong={!!bold}>
                         {value}
                     </Typography.Text>
@@ -494,7 +498,7 @@ export const useSubscriptionPaymentModal = ({
                     <Col span={24}>
                         <Row gutter={[24, 24]} wrap={isSmallScreen}>
                             <Col flex='auto'>
-                                <div style={{ backgroundColor: '#F2F4F6', padding: 24, borderRadius: 16 }}>
+                                <div className={styles.requisitesBlock}>
                                     <Row gutter={[0, 12]}>
                                         <Col span={24}>
                                             <Typography.Title level={3}>
@@ -530,14 +534,14 @@ export const useSubscriptionPaymentModal = ({
                                                             <RequisiteLine label={RecipientLabelMessage} value={SUBSCRIPTION_PAYMENT_REQUISITES.name} />
                                                         </Col>
                                                         <Col span={24}>
-                                                            <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, width: '100%' }}>
-                                                                <div style={{ display: 'inline-flex', textWrap: 'nowrap', flexShrink: 0 }}>
+                                                            <div className={styles.amountLine}>
+                                                                <div className={styles.amountLabel}>
                                                                     <Typography.Title level={3}>
                                                                         {AmountToPayMessage}
                                                                     </Typography.Title>
                                                                 </div>
-                                                                <div style={{ flex: 1, borderBottom: '1px solid #E1E5ED', minWidth: 20 }}></div>
-                                                                <div style={{ display: 'inline-flex', textAlign: 'end' }}>
+                                                                <div className={styles.amountDivider}></div>
+                                                                <div className={styles.amountValue}>
                                                                     <Typography.Title level={3}>
                                                                         {InvoiceAmountParts.map((part, index) => {
                                                                             return ['fraction', 'decimal'].includes(part.type) ? part.value : part.value
@@ -571,11 +575,17 @@ export const useSubscriptionPaymentModal = ({
                             </Col>
                             {showQR && (
                                 <Col flex={isSmallScreen ? 'auto' : 'none'}>
-                                    <div style={{ backgroundColor: '#F2F4F6', padding: '32px 24px', borderRadius: 16, maxWidth: isSmallScreen ? undefined : 320, textAlign: 'center', marginLeft: 'auto', marginRight: 'auto' }}>
+                                    <div className={classNames(styles.qrBlock, {
+                                        [styles.qrBlockSmall]: isSmallScreen,
+                                        [styles.qrBlockLarge]: !isSmallScreen,
+                                    })}>
                                         <Row gutter={[0, 12]}>
                                             <Col span={24}>
-                                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                                                    <div style={{ display: 'flex', overflow: 'hidden', borderRadius: 16, padding: breakpoints.TABLET_SMALL ? 24 : 16, backgroundColor: '#ffffff' }}>
+                                                <div className={styles.qrImageWrapper}>
+                                                    <div className={classNames(styles.qrImage, {
+                                                        [styles.qrImageLarge]: breakpoints.TABLET_SMALL,
+                                                        [styles.qrImageSmall]: !breakpoints.TABLET_SMALL,
+                                                    })}>
                                                         <CountryQRCode
                                                             value={qrCodeValue}
                                                             size={breakpoints.TABLET_SMALL ? 200 : 150}
@@ -584,7 +594,10 @@ export const useSubscriptionPaymentModal = ({
                                                 </div>
                                             </Col>
                                             <Col span={24}>
-                                                <div style={{ display: 'inline-flex', maxWidth: isSmallScreen ? 400 : 320 }}>
+                                                <div className={classNames(styles.qrDescription, {
+                                                    [styles.qrDescriptionSmall]: isSmallScreen,
+                                                    [styles.qrDescriptionLarge]: !isSmallScreen,
+                                                })}>
                                                     <Typography.Paragraph size='medium'>
                                                         {QrDescriptionMessage}
                                                     </Typography.Paragraph>

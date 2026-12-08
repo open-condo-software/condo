@@ -1,0 +1,110 @@
+.requisite-line {
+  display: flex;
+  gap: var(--condo-global-spacing-12);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.requisite-line-content {
+  display: flex;
+  gap: var(--condo-global-spacing-8);
+  align-items: baseline;
+  width: 100%;
+}
+
+.requisite-line-label {
+  display: inline-flex;
+  flex-shrink: 0;
+  text-wrap: nowrap;
+}
+
+.requisite-line-divider {
+  flex: 1;
+  min-width: var(--condo-global-spacing-20);
+  border-bottom: var(--condo-global-border-width-default) solid var(--condo-global-color-gray-3);
+}
+
+.requisite-line-value {
+  display: inline-flex;
+  text-align: end;
+}
+
+.requisites-block {
+  padding: var(--condo-global-spacing-24);
+  background-color: var(--condo-global-color-gray-1);
+  border-radius: 16px;
+}
+
+.amount-line {
+  display: flex;
+  gap: var(--condo-global-spacing-8);
+  align-items: baseline;
+  width: 100%;
+}
+
+.amount-label {
+  display: inline-flex;
+  flex-shrink: 0;
+  text-wrap: nowrap;
+}
+
+.amount-divider {
+  flex: 1;
+  min-width: var(--condo-global-spacing-20);
+  border-bottom: var(--condo-global-border-width-default) solid var(--condo-global-color-gray-3);
+}
+
+.amount-value {
+  display: inline-flex;
+  text-align: end;
+}
+
+.qr-block {
+  margin-right: auto;
+  margin-left: auto;
+  padding: var(--condo-global-spacing-32) var(--condo-global-spacing-24);
+  text-align: center;
+  background-color: var(--condo-global-color-gray-1);
+  border-radius: 16px;
+}
+
+.qr-block-small {
+  max-width: none;
+}
+
+.qr-block-large {
+  max-width: 320px;
+}
+
+.qr-image-wrapper {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.qr-image {
+  display: flex;
+  overflow: hidden;
+  background-color: var(--condo-global-color-white);
+  border-radius: 16px;
+}
+
+.qr-image-small {
+  padding: var(--condo-global-spacing-16);
+}
+
+.qr-image-large {
+  padding: var(--condo-global-spacing-24);
+}
+
+.qr-description {
+  display: inline-flex;
+}
+
+.qr-description-small {
+  max-width: 400px;
+}
+
+.qr-description-large {
+  max-width: 320px;
+}
