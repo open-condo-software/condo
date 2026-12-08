@@ -1,4 +1,5 @@
 import { QRCodeCanvas } from '@rc-component/qrcode'
+import Big from 'big.js'
 import React from 'react'
 
 import type { CountryQRCodeProvider, QRCodeComponentProps, QRCodeData } from './qrCode.types'
@@ -18,6 +19,10 @@ const getRuQRCodeValue = (data: QRCodeData): string => {
     if (!purpose || !sum) {
         throw new Error('Missing required purpose or sum for QR code generation')
     }
+
+    // GOST R 56042-2014 expects the sum in kopecks (minor currency units),
+    // while the incoming sum is expressed in major currency units (rubles)
+    const sumInKopecks = Big(sum).mul(100).toFixed(0)
 
     const separator = '|'
     const requisiteSeparator = '='
@@ -42,7 +47,7 @@ const getRuQRCodeValue = (data: QRCodeData): string => {
         getRequisiteLine('CorrespAcc', requisites.correspondentAccount),
 
         // optional requisites
-        getRequisiteLine('Sum', sum),
+        getRequisiteLine('Sum', sumInKopecks),
         getRequisiteLine('Purpose', purpose),
         requisites.tin ? getRequisiteLine('PayeeINN', requisites.tin) : null,
         requisites.iec ? getRequisiteLine('KPP', requisites.iec) : null,
