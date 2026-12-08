@@ -14,9 +14,10 @@ type BaseLayoutProps = {
     menuElement?: React.ReactElement
     children?: React.ReactNode
     anchorElement?: false | React.ReactElement
+    centered?: boolean
 }
 
-export const BaseLayout: React.FC<BaseLayoutProps> = ({ menuElement, anchorElement, children }) => {
+export const BaseLayout: React.FC<BaseLayoutProps> = ({ menuElement, anchorElement, centered, children }) => {
     const breakpoints = useBreakpoints()
     const [{ width }, setRef] = useContainerSize()
 
@@ -27,6 +28,7 @@ export const BaseLayout: React.FC<BaseLayoutProps> = ({ menuElement, anchorEleme
         [`${LAYOUT_CLASS_PREFIX}-lg`]: !isDesktopExtraLarge && breakpoints.DESKTOP_LARGE,
         [`${LAYOUT_CLASS_PREFIX}-md`]: !breakpoints.DESKTOP_LARGE && breakpoints.DESKTOP_SMALL,
         [`${LAYOUT_CLASS_PREFIX}-sm`]: !breakpoints.DESKTOP_SMALL,
+        [`${LAYOUT_CLASS_PREFIX}-centered`]: Boolean(centered),
     })
 
     return (

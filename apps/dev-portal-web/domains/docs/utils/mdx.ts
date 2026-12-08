@@ -49,7 +49,7 @@ export async function serializeMdx (content: string): Promise<MdxContentData> {
     return { headings, serializedContent }
 }
 
-export async function extractMdx ({ docsRoot, route, locale }: ExtractMdxOptions): Promise<MdxDocumentData> {
+export function extractMdx ({ docsRoot, route, locale }: ExtractMdxOptions): MdxDocumentData {
     // is part of source code reading - no end user input
     // nosemgrep: javascript.lang.security.audit.path-traversal.path-join-resolve-traversal.path-join-resolve-traversal
     const fullRoute = path.join(docsRoot, route)
@@ -61,7 +61,6 @@ export async function extractMdx ({ docsRoot, route, locale }: ExtractMdxOptions
 
     const fileData = fs.readFileSync(fileName, 'utf-8')
     const { content, data } = matter(fileData)
-    // const { contentWithIds, headings } = generateHeadings(content)
 
     return {
         fileMeta: data,

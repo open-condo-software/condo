@@ -191,7 +191,7 @@ const MyAppsPage: React.FC = () => {
             <Head>
                 <title>{`${PageTitle} | ${ServiceTitleMessage}`}</title>
             </Head>
-            <BaseLayout>
+            <BaseLayout centered>
                 {PageContent}
             </BaseLayout>
         </>

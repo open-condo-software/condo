@@ -35,7 +35,7 @@ async function writeWithDir (filePath: string, content: string) {
     await writeFile(filePath, content, 'utf-8')
 }
 
-const DOCS_LINK_REGEXP = /\((\/?docs\/[^)]+)\)/g
+const DOCS_LINK_REGEXP = /\((\/?docs(?:[/?#][^)]*)?)\)/g
 
 /**
  * Rewrites internal docs links to point to generated .md files,
@@ -53,7 +53,7 @@ function replaceDocsLinks (content: string, prefixLocale: string | null): string
 
         // NOTE: simple hack for /docs -> /index.md to work... Might change it later
         const croppedRoute = urlPath
-            .replace(/^\/?docs\//, '')
+            .replace(/^\/?docs\/?/, '')
             .replace(/\/+$/, '') || 'index'
 
         const titleSuffix = title.length ? ` ${title.join(' ')}` : ''
@@ -66,7 +66,7 @@ function replaceDocsLinks (content: string, prefixLocale: string | null): string
  * Generates .md files for a single docs article in all its locale variants
  */
 async function processDocItem (item: NavItem, locale: string) {
-    const { content } = await extractMdx({
+    const { content } = extractMdx({
         docsRoot: DOCS_ROOT_PATH,
         route: item.route,
         locale,

@@ -199,7 +199,7 @@ export const getServerSideProps: GetServerSideProps<DocPageProps> = async ({ loc
 
     const localizedPageTitleParts = extractLocalizedTitleParts(currentPage.route, navTree)
 
-    const { content, fileName } = await extractMdx({
+    const { content, fileName } = extractMdx({
         docsRoot: DOCS_ROOT_PATH,
         route: currentPage.route,
         locale,

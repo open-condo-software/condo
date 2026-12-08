@@ -37,6 +37,10 @@ body {
   grid-template-columns: 300px minmax(0, 1fr) 100px;
 }
 
+.main-layout-lg.main-layout-centered {
+  grid-template-columns: 100px minmax(0, 1fr) 100px;
+}
+
 .main-layout-md {
   grid-template-columns: 300px minmax(0, 1fr);
 }
@@ -70,7 +74,8 @@ body {
   padding: 0 32px;
 }
 
-.main-layout-lg .main-content:first-child {
+.main-layout-lg .main-content:first-child,
+.main-layout-xl .main-content:first-child {
   grid-column: 2;
   min-width: 0;
 }
