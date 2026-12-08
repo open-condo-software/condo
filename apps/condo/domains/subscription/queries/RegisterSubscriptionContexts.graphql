@@ -6,6 +6,10 @@ mutation registerSubscriptionContexts($data: RegisterSubscriptionContextsInput!)
             endAt
             isTrial
             status
+            subscriptionPlan {
+                id
+                planType
+            }
             subscriptionPlanPricingRule {
                 id
                 codeName
