@@ -4,6 +4,7 @@
 
 const get = require('lodash/get')
 
+const { getLogger } = require('@open-condo/keystone/logging')
 const { GQLCustomSchema, getById } = require('@open-condo/keystone/schema')
 
 const { Organization } = require('@condo/domains/organization/utils/serverSchema')
@@ -11,6 +12,8 @@ const access = require('@condo/domains/ticket/access/TicketMultipleUpdateService
 const { DEFAULT_STATUS_TRANSITIONS } = require('@condo/domains/ticket/constants/statusTransitions')
 const { Ticket } = require('@condo/domains/ticket/utils/serverSchema')
 
+
+const logger = getLogger()
 
 const TicketMultipleUpdateService = new GQLCustomSchema('TicketMultipleUpdateService', {
     schemaDoc: 'Mutation used by the technician mobile app to sequentially apply queued ticket updates once the device is online',
@@ -33,6 +36,15 @@ const TicketMultipleUpdateService = new GQLCustomSchema('TicketMultipleUpdateSer
                 if (!ticketId) return
 
                 const existedTicket = await getById('Ticket', ticketId)
+
+                // NOTE: old mobile app versions still show tickets that were deleted on the server.
+                // When a user changes the status of such a ticket, the app gets the "Already deleted" error and keeps resending the update.
+                // These versions can't be updated anymore, so we skip the changes and respond without an error.
+                if (existedTicket?.deletedAt) {
+                    logger.info({ msg: 'skip update of deleted ticket', entity: 'Ticket', entityId: ticketId })
+                    return existedTicket
+                }
+
                 const organizationId = get(existedTicket, 'organization', null)
                 const ticketOrganization = await Organization.getOne(context, { id: organizationId }, 'statusTransitions')
                 const organizationStatusTransitions = get(ticketOrganization, 'statusTransitions', DEFAULT_STATUS_TRANSITIONS)
