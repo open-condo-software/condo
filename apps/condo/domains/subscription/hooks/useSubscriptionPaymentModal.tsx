@@ -6,11 +6,11 @@ import getConfig from 'next/config'
 import React, { useCallback, useMemo, useState } from 'react'
 
 import { useFeatureFlags } from '@open-condo/featureflags/FeatureFlagsContext'
-import { Copy } from '@open-condo/icons'
+import { Check, Copy } from '@open-condo/icons'
 import { getClientSideSenderInfo } from '@open-condo/miniapp-utils/helpers/sender'
 import { useIntl } from '@open-condo/next/intl'
 import { useOrganization } from '@open-condo/next/organization'
-import { Button, Card, Checkbox, Modal, Typography, Space, Alert } from '@open-condo/ui'
+import { Button, Card, Checkbox, Modal, Typography, Space, Alert, Tooltip } from '@open-condo/ui'
 
 import { useLayoutContext } from '@condo/domains/common/components/LayoutContext'
 import { UI_HIDE_PAID_FEATURES } from '@condo/domains/common/constants/featureflags'
@@ -52,7 +52,34 @@ const CUSTOM_CHECKBOXES_MOBILE_WRAPPER_GUTTER: RowProps['gutter'] = [0, 16]
 const CARD_EMOJI = '💳'
 const INVOICE_EMOJI = '📃'
 
+const COPY_FEEDBACK_TIMEOUT_MS = 3000
+
+const copyToClipboard = async (text: string): Promise<boolean> => {
+    try {
+        await navigator.clipboard.writeText(text)
+        return true
+    } catch (error) {
+        console.error('Unable to copy to clipboard', error)
+        return false
+    }
+}
+
 const RequisiteLine: React.FC<{ label: React.ReactNode, value: string, bold?: boolean }> = ({ label, value, bold }) => {
+    const intl = useIntl()
+    const [copied, setCopied] = useState<boolean>(false)
+    const CopyLabel = intl.formatMessage({ id: 'Copy' })
+    const CopiedLabel = intl.formatMessage({ id: 'Copied' })
+
+    const handleCopy = useCallback(async () => {
+        if (copied) return
+
+        const isCopied = await copyToClipboard(value)
+        if (!isCopied) return
+
+        setCopied(true)
+        setTimeout(() => setCopied(false), COPY_FEEDBACK_TIMEOUT_MS)
+    }, [copied, value])
+
     return (
         <div className={styles.requisiteLine}>
             <div className={styles.requisiteLineContent}>
@@ -68,16 +95,16 @@ const RequisiteLine: React.FC<{ label: React.ReactNode, value: string, bold?: bo
                     </Typography.Text>
                 </div>
             </div>
-            <Button
-                minimal
-                compact
-                size='medium'
-                type='secondary'
-                icon={<Copy size='small' />}
-                onClick={async () => {
-                    await navigator.clipboard.writeText(value)
-                }}
-            />
+            <Tooltip title={copied ? CopiedLabel : CopyLabel}>
+                <Button
+                    minimal
+                    compact
+                    size='medium'
+                    type='secondary'
+                    icon={copied ? <Check size='small' /> : <Copy size='small' />}
+                    onClick={handleCopy}
+                />
+            </Tooltip>
         </div>
     )
 }
@@ -127,6 +154,7 @@ export const useSubscriptionPaymentModal = ({
 
     const [isOpenInvoiceModal, setIsOpenInvoiceModal] = useState<boolean>(false)
     const [isPdfLoading, setIsPdfLoading] = useState<boolean>(false)
+    const [isRequisitesCopied, setIsRequisitesCopied] = useState<boolean>(false)
     const [invoice, setInvoice] = useState<Awaited<RegisterSubscriptionBundleReturnType>['result']['invoice'] | null>(null)
     const [subscriptionContexts, setSubscriptionContexts] = useState<Awaited<RegisterSubscriptionBundleReturnType>['result']['subscriptionContexts'] | null>(null)
 
@@ -149,11 +177,12 @@ export const useSubscriptionPaymentModal = ({
         return codes ? `${number}/${codes}` : `${number}`
     }, [codeNames, invoice])
 
-    const paymentDueDate = useMemo(() =>
-        invoice?.publishedAt
-            ? dayjs(invoice.publishedAt).add(SUBSCRIPTION_INVOICE_PAYMENT_DAYS, 'days').format('DD.MM.YYYY')
+    const paymentDueDate = useMemo(() => {
+        const publishedAt = invoice?.publishedAt || invoice?.createdAt
+        return publishedAt
+            ? dayjs(publishedAt).add(SUBSCRIPTION_INVOICE_PAYMENT_DAYS, 'days').format('DD.MM.YYYY')
             : ''
-    , [invoice])
+    }, [invoice])
 
     const paymentPurpose = useMemo(() => {
         if (!invoiceNumberWithCodes) return ''
@@ -162,6 +191,44 @@ export const useSubscriptionPaymentModal = ({
             { number: invoiceNumberWithCodes, date: paymentDueDate },
         )
     }, [intl, invoiceNumberWithCodes, paymentDueDate])
+
+    const formattedAmount = useMemo(() => {
+        if (!invoice?.toPay) return ''
+        return intl.formatNumberToParts(parseFloat(invoice.toPay), { style: 'currency', currency: invoice.currencyCode })
+            .map(part => part.value)
+            .join('')
+    }, [intl, invoice])
+
+    const requisitesText = useMemo(() => {
+        if (!invoice) return ''
+        return [
+            [PaymentPurposeMessage, paymentPurpose],
+            [BankNameLabelMessage, SUBSCRIPTION_PAYMENT_REQUISITES.bankName],
+            [BicLabelMessage, SUBSCRIPTION_PAYMENT_REQUISITES.bic],
+            [CorrespondentAccountLabelMessage, SUBSCRIPTION_PAYMENT_REQUISITES.correspondentAccount],
+            [InnLabelMessage, SUBSCRIPTION_PAYMENT_REQUISITES.tin],
+            [IecLabelMessage, SUBSCRIPTION_PAYMENT_REQUISITES.iec],
+            [PersonalAccountLabelMessage, SUBSCRIPTION_PAYMENT_REQUISITES.personalAccount],
+            [RecipientLabelMessage, SUBSCRIPTION_PAYMENT_REQUISITES.name],
+            [AmountToPayMessage, formattedAmount],
+        ]
+            .filter(([, value]) => Boolean(value))
+            .map(([label, value]) => `${label}: ${value}`)
+            .join('\n')
+    }, [
+        invoice,
+        PaymentPurposeMessage,
+        paymentPurpose,
+        BankNameLabelMessage,
+        BicLabelMessage,
+        CorrespondentAccountLabelMessage,
+        InnLabelMessage,
+        IecLabelMessage,
+        PersonalAccountLabelMessage,
+        RecipientLabelMessage,
+        AmountToPayMessage,
+        formattedAmount,
+    ])
 
     const InvoiceModalTitleMessage = intl.formatMessage(
         { id: 'subscription.invoiceModal.title' },
@@ -202,9 +269,20 @@ export const useSubscriptionPaymentModal = ({
             setIsOpenInvoiceModal(true)
             setInvoice(invoiceData)
             setSubscriptionContexts(contextsData)
+            setIsRequisitesCopied(false)
             closeModal()
         }
     }, [registerSubscriptionContext, closeModal, setIsOpenInvoiceModal])
+
+    const handleCopyRequisites = useCallback(async () => {
+        if (!requisitesText || isRequisitesCopied) return
+
+        const isCopied = await copyToClipboard(requisitesText)
+        if (!isCopied) return
+
+        setIsRequisitesCopied(true)
+        setTimeout(() => setIsRequisitesCopied(false), COPY_FEEDBACK_TIMEOUT_MS)
+    }, [requisitesText, isRequisitesCopied])
 
     const handlePrintPdf = useCallback(async () => {
         setIsPdfLoading(true)
@@ -466,21 +544,6 @@ export const useSubscriptionPaymentModal = ({
                 requisites: SUBSCRIPTION_PAYMENT_REQUISITES,
             })
             : null
-        const InvoiceAmountParts = invoice?.toPay ? intl.formatNumberToParts(parseFloat(invoice.toPay), { style: 'currency', currency: invoice?.currencyCode }) : []
-        const requisitesText = [
-            [PaymentPurposeMessage, paymentPurpose],
-            [BankNameLabelMessage, SUBSCRIPTION_PAYMENT_REQUISITES.bankName],
-            [BicLabelMessage, SUBSCRIPTION_PAYMENT_REQUISITES.bic],
-            [CorrespondentAccountLabelMessage, SUBSCRIPTION_PAYMENT_REQUISITES.correspondentAccount],
-            [InnLabelMessage, SUBSCRIPTION_PAYMENT_REQUISITES.tin],
-            [IecLabelMessage, SUBSCRIPTION_PAYMENT_REQUISITES.iec],
-            [PersonalAccountLabelMessage, SUBSCRIPTION_PAYMENT_REQUISITES.personalAccount],
-            [RecipientLabelMessage, SUBSCRIPTION_PAYMENT_REQUISITES.name],
-            [AmountToPayMessage, InvoiceAmountParts.map(part => part.value).join('')],
-        ]
-            .filter(([, value]) => Boolean(value))
-            .map(([label, value]) => `${label}: ${value}`)
-            .join('\n')
 
         return (
             <Modal
@@ -491,6 +554,7 @@ export const useSubscriptionPaymentModal = ({
                     closeModal()
                     setInvoice(null)
                     setSubscriptionContexts(null)
+                    setIsRequisitesCopied(false)
                 }}
                 title={
                     <Space direction='vertical' size={8}>
@@ -568,9 +632,7 @@ export const useSubscriptionPaymentModal = ({
                                                                 <div className={styles.amountDivider}></div>
                                                                 <div className={styles.amountValue}>
                                                                     <Typography.Title level={3}>
-                                                                        {InvoiceAmountParts.map((part, index) => {
-                                                                            return ['fraction', 'decimal'].includes(part.type) ? part.value : part.value
-                                                                        })}
+                                                                        {formattedAmount}
                                                                     </Typography.Title>
                                                                 </div>
                                                             </div>
@@ -583,14 +645,10 @@ export const useSubscriptionPaymentModal = ({
                                                         compact
                                                         size='medium'
                                                         type='primary'
-                                                        icon={<Copy size='small' />}
+                                                        icon={isRequisitesCopied ? <Check size='small' /> : <Copy size='small' />}
                                                         children={CopyRequisitesMessage}
-                                                        disabled={!requisitesText}
-                                                        onClick={async () => {
-                                                            if (requisitesText) {
-                                                                await navigator.clipboard.writeText(requisitesText)
-                                                            }
-                                                        }}
+                                                        disabled={!requisitesText || isRequisitesCopied}
+                                                        onClick={handleCopyRequisites}
                                                     />
                                                 </Col>
                                             </Row>
@@ -666,6 +724,10 @@ export const useSubscriptionPaymentModal = ({
         invoice,
         isPdfLoading,
         isOpenInvoiceModal,
+        isRequisitesCopied,
+        formattedAmount,
+        requisitesText,
+        handleCopyRequisites,
         InvoiceModalTitleMessage,
         InvoiceModalDescriptionMessage,
         PayByCardMessage,
@@ -685,7 +747,6 @@ export const useSubscriptionPaymentModal = ({
         ClosingDocsDescriptionMessage,
         ClosingDocsInstructionMessage,
         AmountToPayMessage,
-        intl,
         paymentPurpose,
     ])
 
