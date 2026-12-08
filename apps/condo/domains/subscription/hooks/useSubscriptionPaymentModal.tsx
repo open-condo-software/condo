@@ -14,7 +14,7 @@ import { Button, Card, Checkbox, Modal, Typography, Space, Alert } from '@open-c
 
 import { useLayoutContext } from '@condo/domains/common/components/LayoutContext'
 import { UI_HIDE_PAID_FEATURES } from '@condo/domains/common/constants/featureflags'
-import { SUBSCRIPTION_PLAN_TYPE_SERVICE } from '@condo/domains/subscription/constants'
+import { SUBSCRIPTION_INVOICE_PAYMENT_DAYS, SUBSCRIPTION_PLAN_TYPE_SERVICE } from '@condo/domains/subscription/constants'
 
 import styles from './useSubscriptionPaymentModal.module.css'
 
@@ -95,7 +95,7 @@ export const useSubscriptionPaymentModal = ({
     const CardSaveNoticeMessage = intl.formatMessage({ id: 'subscription.paymentModal.cardSaveNotice' })
     const ProceedToPaymentMessage = intl.formatMessage({ id: 'subscription.paymentModal.proceedToPayment' })
     const IssueInvoiceMessage = intl.formatMessage({ id: 'subscription.paymentModal.issueInvoice' })
-    const InvoiceModalDescriptionMessage = intl.formatMessage({ id: 'subscription.invoiceModal.description' })
+    const InvoiceModalDescriptionMessage = intl.formatMessage({ id: 'subscription.invoiceModal.description' }, { days: SUBSCRIPTION_INVOICE_PAYMENT_DAYS })
     const PayByCardMessage = intl.formatMessage({ id: 'subscription.invoiceModal.payByCard' })
     const DownloadPdfMessage = intl.formatMessage({ id: 'subscription.invoiceModal.downloadPdf' })
     const RequisitesTitleMessage = intl.formatMessage({ id: 'subscription.invoiceModal.requisitesTitle' })
@@ -149,9 +149,9 @@ export const useSubscriptionPaymentModal = ({
         return codes ? `${number}/${codes}` : `${number}`
     }, [codeNames, invoice])
 
-    const invoiceDate = useMemo(() =>
+    const paymentDueDate = useMemo(() =>
         invoice?.publishedAt
-            ? dayjs(invoice.publishedAt).add(5, 'days').format('DD.MM.YYYY')
+            ? dayjs(invoice.publishedAt).add(SUBSCRIPTION_INVOICE_PAYMENT_DAYS, 'days').format('DD.MM.YYYY')
             : ''
     , [invoice])
 
@@ -159,13 +159,13 @@ export const useSubscriptionPaymentModal = ({
         if (!invoiceNumberWithCodes) return ''
         return intl.formatMessage(
             { id: 'subscription.paymentPurpose.format' },
-            { number: invoiceNumberWithCodes, date: invoiceDate },
+            { number: invoiceNumberWithCodes, date: paymentDueDate },
         )
-    }, [intl, invoiceNumberWithCodes, invoiceDate])
+    }, [intl, invoiceNumberWithCodes, paymentDueDate])
 
     const InvoiceModalTitleMessage = intl.formatMessage(
         { id: 'subscription.invoiceModal.title' },
-        { number: invoiceNumberWithCodes, date: invoiceDate },
+        { number: invoiceNumberWithCodes, date: paymentDueDate },
     )
     const [open, setOpen] = useState<boolean>(false)
     const [selectedMethod, setSelectedMethod] = useState<PaymentType>('card')
