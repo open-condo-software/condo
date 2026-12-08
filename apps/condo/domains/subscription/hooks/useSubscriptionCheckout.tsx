@@ -83,7 +83,7 @@ export const useSubscriptionCheckout = ({
 
     const purchase = useCallback(async ({ paymentType }: { paymentType: PaymentType }) => {
         const priceIds = upsellPriceIds.length > 0 ? upsellPriceIds : cartPriceIds
-        if (priceIds.length === 0) return
+        if (priceIds.length === 0) return { isSuccessfully: false, result: null }
 
         const result = await registerSubscriptionBundle({
             priceIds,
