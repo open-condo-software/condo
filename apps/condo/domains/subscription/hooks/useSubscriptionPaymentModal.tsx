@@ -467,6 +467,20 @@ export const useSubscriptionPaymentModal = ({
             })
             : null
         const InvoiceAmountParts = invoice?.toPay ? intl.formatNumberToParts(parseFloat(invoice.toPay), { style: 'currency', currency: invoice?.currencyCode }) : []
+        const requisitesText = [
+            [PaymentPurposeMessage, paymentPurpose],
+            [BankNameLabelMessage, SUBSCRIPTION_PAYMENT_REQUISITES.bankName],
+            [BicLabelMessage, SUBSCRIPTION_PAYMENT_REQUISITES.bic],
+            [CorrespondentAccountLabelMessage, SUBSCRIPTION_PAYMENT_REQUISITES.correspondentAccount],
+            [InnLabelMessage, SUBSCRIPTION_PAYMENT_REQUISITES.tin],
+            [IecLabelMessage, SUBSCRIPTION_PAYMENT_REQUISITES.iec],
+            [PersonalAccountLabelMessage, SUBSCRIPTION_PAYMENT_REQUISITES.personalAccount],
+            [RecipientLabelMessage, SUBSCRIPTION_PAYMENT_REQUISITES.name],
+            [AmountToPayMessage, InvoiceAmountParts.map(part => part.value).join('')],
+        ]
+            .filter(([, value]) => Boolean(value))
+            .map(([label, value]) => `${label}: ${value}`)
+            .join('\n')
 
         return (
             <Modal
@@ -571,9 +585,10 @@ export const useSubscriptionPaymentModal = ({
                                                         type='primary'
                                                         icon={<Copy size='small' />}
                                                         children={CopyRequisitesMessage}
+                                                        disabled={!requisitesText}
                                                         onClick={async () => {
-                                                            if (qrCodeValue) {
-                                                                await navigator.clipboard.writeText(qrCodeValue)
+                                                            if (requisitesText) {
+                                                                await navigator.clipboard.writeText(requisitesText)
                                                             }
                                                         }}
                                                     />
