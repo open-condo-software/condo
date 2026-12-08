@@ -127,6 +127,14 @@ async function rewriteFileClientsCache () {
         return clients
     } catch (err) {
         logger.error({ msg: 'Failed to rewrite file upload clients cache', err })
+        const client = getCacheClient()
+        if (client) {
+            try {
+                await client.del(CACHE_KEY)
+            } catch (invalidateErr) {
+                logger.error({ msg: 'Failed to invalidate file upload clients cache', err: invalidateErr })
+            }
+        }
         return null
     }
 }
