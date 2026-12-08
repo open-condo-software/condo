@@ -91,7 +91,6 @@ async function getOrganizationDetails (context, data) {
     if (!context) throw new Error('no context')
     if (!data) throw new Error('no data')
     if (!data.sender) throw new Error('no data.sender')
-    // TODO(codegen): write getOrganizationDetails serverSchema guards
 
     return await execGqlWithoutAccess(context, {
         query: GET_ORGANIZATION_DETAILS_QUERY,
