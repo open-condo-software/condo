@@ -197,7 +197,7 @@ export const useSubscriptionPaymentModal = ({
     const handleIssueInvoice = useCallback(async () => {
         const { isSuccessfully, result } = await registerSubscriptionContext({ paymentType: 'invoice' })
         const invoiceData = result?.invoice || null
-        const contextsData = result?.subscriptionContexts || null
+        const contextsData = result?.subscriptionContexts ?? []
         if (isSuccessfully && invoiceData) {
             setIsOpenInvoiceModal(true)
             setInvoice(invoiceData)
@@ -455,12 +455,16 @@ export const useSubscriptionPaymentModal = ({
     ])
 
     const InvoiceModal = useMemo(() => {
-        // if (!invoice) return null
+        if (!invoice) return null
 
         const isSmallScreen = !breakpoints.DESKTOP_SMALL
-        const showQR = hasQRCodeProvider() && paymentPurpose && invoice?.toPay
-        const qrCodeValue = showQR
-            ? getQRCodeValue({ purpose: paymentPurpose, sum: invoice?.toPay || '0', requisites: SUBSCRIPTION_PAYMENT_REQUISITES })
+        const invoiceSum = invoice.toPay
+        const qrCodeValue = hasQRCodeProvider() && paymentPurpose && invoiceSum
+            ? getQRCodeValue({
+                purpose: paymentPurpose,
+                sum: invoiceSum,
+                requisites: SUBSCRIPTION_PAYMENT_REQUISITES,
+            })
             : null
         const InvoiceAmountParts = invoice?.toPay ? intl.formatNumberToParts(parseFloat(invoice.toPay), { style: 'currency', currency: invoice?.currencyCode }) : []
 
@@ -580,7 +584,7 @@ export const useSubscriptionPaymentModal = ({
                                     </Row>
                                 </div>
                             </Col>
-                            {showQR && (
+                            {qrCodeValue && (
                                 <Col flex={isSmallScreen ? 'auto' : 'none'}>
                                     <div className={classNames(styles.qrBlock, {
                                         [styles.qrBlockSmall]: isSmallScreen,

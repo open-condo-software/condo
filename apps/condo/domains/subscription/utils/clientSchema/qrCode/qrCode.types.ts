@@ -14,7 +14,11 @@ export interface QRCodeRequisites {
 export interface QRCodeData {
     /** Payment purpose text */
     purpose: string
-    /** Payment sum in kopecks (integer string) */
+    /**
+     * Payment sum in major currency units as a decimal string, e.g. "2800.00".
+     * Country providers convert it to the representation required by their QR standard
+     * (e.g. kopecks for the Russian GOST R 56042-2014 format).
+     */
     sum: string
     /** Requisites for QR generation */
     requisites: QRCodeRequisites
