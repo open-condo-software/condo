@@ -17,6 +17,8 @@ const DOCS_PAGES_PREFIX = 'docs'
 async function cleanUp () {
     const targets = [
         path.join('public', DOCS_PAGES_PREFIX),
+        // NOTE: controlled input
+        // nosemgrep: javascript.lang.security.audit.path-traversal.path-join-resolve-traversal.path-join-resolve-traversal
         ...LOCALES.map(l => path.join('public', l, DOCS_PAGES_PREFIX)),
     ]
 
@@ -76,11 +78,15 @@ async function processDocItem (item: NavItem, locale: string) {
     const contentWithTitle = [title, content].join('\n\n')
 
     const destinationPaths: Array<{ path: string, locale: string | null }> = [
+        // NOTE: controlled input
+        // nosemgrep: javascript.lang.security.audit.path-traversal.path-join-resolve-traversal.path-join-resolve-traversal
         { path: `${path.join('public', locale, DOCS_PAGES_PREFIX, item.route)}.md`, locale },
     ]
 
     if (locale === DEFAULT_LOCALE) {
         destinationPaths.push({
+            // NOTE: controlled input
+            // nosemgrep: javascript.lang.security.audit.path-traversal.path-join-resolve-traversal.path-join-resolve-traversal
             path: `${path.join('public', DOCS_PAGES_PREFIX, item.route)}.md`,
             locale: null,
         })
