@@ -284,6 +284,18 @@ export const useSubscriptionPaymentModal = ({
         setTimeout(() => setIsRequisitesCopied(false), COPY_FEEDBACK_TIMEOUT_MS)
     }, [requisitesText, isRequisitesCopied])
 
+    const closeInvoiceModal = useCallback(() => {
+        setIsOpenInvoiceModal(false)
+        setInvoice(null)
+        setSubscriptionContexts(null)
+        setIsRequisitesCopied(false)
+    }, [])
+
+    const handlePayByCard = useCallback(() => {
+        closeInvoiceModal()
+        openModal()
+    }, [closeInvoiceModal, openModal])
+
     const handlePrintPdf = useCallback(async () => {
         setIsPdfLoading(true)
         try {
@@ -550,11 +562,8 @@ export const useSubscriptionPaymentModal = ({
                 width='big'
                 open={isOpenInvoiceModal}
                 onCancel={() => {
-                    setIsOpenInvoiceModal(false)
+                    closeInvoiceModal()
                     closeModal()
-                    setInvoice(null)
-                    setSubscriptionContexts(null)
-                    setIsRequisitesCopied(false)
                 }}
                 title={
                     <Space direction='vertical' size={8}>
@@ -570,6 +579,7 @@ export const useSubscriptionPaymentModal = ({
                     <Button
                         key='payByCard'
                         type='secondary'
+                        onClick={handlePayByCard}
                     >
                         {PayByCardMessage}
                     </Button>,
@@ -720,6 +730,8 @@ export const useSubscriptionPaymentModal = ({
     }, [
         breakpoints,
         closeModal,
+        closeInvoiceModal,
+        handlePayByCard,
         handlePrintPdf,
         invoice,
         isPdfLoading,
