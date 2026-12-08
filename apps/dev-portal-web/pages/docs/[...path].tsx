@@ -20,7 +20,7 @@ import { initializeApollo, prepareSSRContext, extractApolloState } from '@/domai
 import { ArticleMeta } from '@/domains/docs/components/ArticleMeta'
 import { MDXMapping } from '@/domains/docs/components/mdx'
 import { useMenuItems } from '@/domains/docs/hooks/useMenuItems'
-import { extractMdx } from '@/domains/docs/utils/mdx'
+import { extractMdx, serializeMdx } from '@/domains/docs/utils/mdx'
 import {
     getNavTree,
     getFlatArticles,
@@ -40,7 +40,7 @@ import type { MDXRemoteSerializeResult } from 'next-mdx-remote'
 
 
 const DOCS_ROOT_ENDPOINT = '/docs'
-const CARD_PADDING = '20px 24px 20px 0'
+const CARD_PADDING = '16px 16px 16px 0'
 const TITLE_GUTTER: RowProps['gutter'] = [40, 40]
 const FOOTER_GUTTER: RowProps['gutter'] = [40, 60]
 
@@ -199,7 +199,12 @@ export const getServerSideProps: GetServerSideProps<DocPageProps> = async ({ loc
 
     const localizedPageTitleParts = extractLocalizedTitleParts(currentPage.route, navTree)
 
-    const { serializedContent, headings, fileName } = await extractMdx(DOCS_ROOT_PATH, currentPage.route, locale)
+    const { content, fileName } = extractMdx({
+        docsRoot: DOCS_ROOT_PATH,
+        route: currentPage.route,
+        locale,
+    })
+    const { serializedContent, headings } = await serializeMdx(content)
 
     const filePath = path.relative(DOCS_ROOT_PATH, fileName)
     const repoRoute = path.join('edit', DOCS_EDIT_BRANCH, DOCS_REPO_DOCS_ROOT, filePath)

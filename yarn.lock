@@ -1037,6 +1037,7 @@ __metadata:
     remark-gfm: "npm:3.0.1"
     title: "npm:3.5.3"
     ts-node: "npm:^10.9.2"
+    tsup: "npm:^8.4.0"
     typescript: "catalog:"
     usehooks-ts: "npm:^2.9.1"
     zod: "catalog:"

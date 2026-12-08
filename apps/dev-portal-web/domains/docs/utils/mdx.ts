@@ -17,14 +17,39 @@ export type Heading = {
     id: string
 }
 
-type MdxData = {
+type MdxDocumentData = {
     fileMeta: { [key: string]: unknown }
-    serializedContent: MDXRemoteSerializeResult
-    headings: Array<Heading>
+    content: string
     fileName: string
 }
 
-export async function extractMdx (docsRoot: string, route: string, locale: string): Promise<MdxData> {
+type ExtractMdxOptions = {
+    docsRoot: string
+    route: string
+    locale: string
+}
+
+type MdxContentData = {
+    serializedContent: MDXRemoteSerializeResult
+    headings: Array<Heading>
+}
+
+export async function serializeMdx (content: string): Promise<MdxContentData> {
+    const { headings, contentWithIds } = generateHeadings(content)
+    const serializedContent = await serialize(contentWithIds, {
+        parseFrontmatter: false,
+        mdxOptions: {
+            remarkPlugins: [remarkGfm, remarkHeadingId],
+            rehypePlugins: [
+                rehypePrism,
+            ],
+        },
+    })
+
+    return { headings, serializedContent }
+}
+
+export function extractMdx ({ docsRoot, route, locale }: ExtractMdxOptions): MdxDocumentData {
     // is part of source code reading - no end user input
     // nosemgrep: javascript.lang.security.audit.path-traversal.path-join-resolve-traversal.path-join-resolve-traversal
     const fullRoute = path.join(docsRoot, route)
@@ -36,21 +61,10 @@ export async function extractMdx (docsRoot: string, route: string, locale: strin
 
     const fileData = fs.readFileSync(fileName, 'utf-8')
     const { content, data } = matter(fileData)
-    const { contentWithIds, headings } = generateHeadings(content)
-    const serialized = await serialize(contentWithIds, {
-        parseFrontmatter: false,
-        mdxOptions: {
-            remarkPlugins: [remarkGfm, remarkHeadingId],
-            rehypePlugins: [
-                rehypePrism,
-            ],
-        },
-    })
 
     return {
         fileMeta: data,
-        serializedContent: serialized,
-        headings,
+        content,
         fileName,
     }
 }

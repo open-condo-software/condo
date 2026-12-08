@@ -14,11 +14,11 @@ API Playground – это [интерактивный интерфейс](https:
     Обязательно укажите почту, так как именно она будет использована для авторизации ниже
 </Alert>
 
-![Registration screen](/api/register.png)
+![Registration screen](/docs-media/api/register.png)
 
 2. После чего создайте новую организацию в системе, указав реальный ИНН и имя вашей организации:
 
-![Create organization scree](/api/create-organization.png)
+![Create organization scree](/docs-media/api/create-organization.png)
 
 3. Теперь перейдите в [API Playground](https://condo.d.doma.ai/admin/api) и выполните следующий запрос:
 
@@ -51,21 +51,21 @@ mutation {
 
 В ответ вы получите token для доступа к Condo API и информацию о вашем пользователе.
 
-![Success auth screen](/api/auth-success.png)
+![Success auth screen](/docs-media/api/auth-success.png)
 
 5. Установите полученный токен на вкладку `HTTP HEADERS` в формате `{"Authorization": "Bearer <token>"}`
 и повторно отправьте запрос из шага 3. На данном этапе вы должны получить данные о текущем пользователе, что означает,
 что вы успешно установили авторизационный токен и можете делать запросы к API используя данный токен.
 
 
-![Authenticated user info](/api/auth-user-info.png)
+![Authenticated user info](/docs-media/api/auth-user-info.png)
 
 ## Просмотр доступных полей с помощью Playground API DOCS
 Мы только что получили базовую информацию об идентификаторе (`id`) и имени (`name`) своего пользователя.
 Посмотрим, какую еще информацию о себе мы можем получить.
 Для этого откроем в Playground API вкладку `DOCS` и найдем там используемый нами запрос `authenticatedUser`.
 
-![Playground docs](/api/playground-docs.png)
+![Playground docs](/docs-media/api/playground-docs.png)
 
 Тут мы можем увидеть, что результатом данного запроса является объект типа `User`, имеющий гораздо больше полей,
 чем имя и идентификатор.
@@ -73,13 +73,13 @@ mutation {
 Для этого добавим соответствующие поля в запрос.
 Отметим, что обязательные для модели или типа поля обозначаются символом `!`.
 
-![Playground docs extended](/api/playground-docs-extended.png)
+![Playground docs extended](/docs-media/api/playground-docs-extended.png)
 
 В документации с типами сказано, что поле с аватаром пользователя содержит свой набор подполей,
 поэтому для него необходимо указать, какие именно данные нам нужны.
 В качестве примера возьмем лишь ссылку на файл (`publicUrl`) и выполним запрос повторно.
 
-![Authenticated user info](/api/auth-user-info-extended.png)
+![Authenticated user info](/docs-media/api/auth-user-info-extended.png)
 
 Теперь помимо имени пользователя мы так же знаем, что его тип - "сотрудник" (`staff`).
 Помимо сотрудников в системе есть пользователи с типом "житель" (`resident`), а также сервисные учетные записи (`service`).
@@ -94,7 +94,7 @@ mutation {
 
 Во вкладке `DOCS` также можно посмотреть все аргументы для того или иного запроса. Для этого выбрать интересующий метод в списке API Playground.
 
-![Method docs example](/api/playground-method-example.png)
+![Method docs example](/docs-media/api/playground-method-example.png)
 
 Теперь у вас должно быть достаточно знаний для самостоятельного исследования Condo API.
 Но мы все же рекомендуем ознакомиться с примерами запросов к основным предметным моделям Condo API :)

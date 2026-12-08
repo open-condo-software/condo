@@ -8,10 +8,6 @@ body {
   transition: color 0.3s ease-in-out;
 }
 
-.ant-anchor-link {
-  padding: 6px 0 6px 24px !important;
-}
-
 .ant-anchor-ink {
   width: 3px !important;
   background-color: var(--condo-global-color-black) !important;
@@ -33,8 +29,16 @@ body {
   padding: 40px 32px 60px;
 }
 
-.main-layout-lg {
+.main-layout-xl {
   grid-template-columns: 300px minmax(0, 1fr) 300px;
+}
+
+.main-layout-lg {
+  grid-template-columns: 300px minmax(0, 1fr) 100px;
+}
+
+.main-layout-lg.main-layout-centered {
+  grid-template-columns: 100px minmax(0, 1fr) 100px;
 }
 
 .main-layout-md {
@@ -70,7 +74,8 @@ body {
   padding: 0 32px;
 }
 
-.main-layout-lg .main-content:first-child {
+.main-layout-lg .main-content:first-child,
+.main-layout-xl .main-content:first-child {
   grid-column: 2;
   min-width: 0;
 }

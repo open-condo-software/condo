@@ -34,7 +34,7 @@ export const CollapsibleMenu: React.FC<MenuProps & { menuTitle: string }> = (pro
     }, [])
     
     const menu =  useMemo(() => (
-        <Menu {...restProps} onClick={handleMenuClick}/>
+        <Menu {...restProps} onClick={handleMenuClick} inlineIndent={12}/>
     ), [restProps, handleMenuClick])
 
     useEffect(() => {

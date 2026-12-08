@@ -4,7 +4,9 @@
   "scripts": {
     "build:deps": "turbo build --filter=@app/dev-portal-web^... --filter=!@app/dev-portal-api --filter=!@app/condo",
     "dev": "yarn build:deps && next dev & yarn types:watch",
-    "build": "next build",
+    "build:scripts": "tsup",
+    "build:docs": "yarn build:scripts && node bin/dist/build-docs.js",
+    "build": "yarn build:docs && next build",
     "start": "next start",
     "prepare": "node bin/prepare.js",
     "maketypes": "graphql-codegen --config codegen.ts",
@@ -56,6 +58,7 @@
     "@types/react-dom": "catalog:",
     "@types/title": "3.4.1",
     "ts-node": "^10.9.2",
+    "tsup": "^8.4.0",
     "typescript": "catalog:"
   }
 }
