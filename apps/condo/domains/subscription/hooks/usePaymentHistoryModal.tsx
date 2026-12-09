@@ -20,6 +20,7 @@ import { colors } from '@open-condo/ui/colors'
 import { Table } from '@condo/domains/common/components/Table/Index'
 import { UI_HIDE_PAID_FEATURES } from '@condo/domains/common/constants/featureflags'
 import { getPageIndexFromOffset, parseQuery } from '@condo/domains/common/utils/tables.utils'
+import { SubscriptionInvoiceModal } from '@condo/domains/subscription/components/SubscriptionInvoiceModal/SubscriptionInvoiceModal'
 import { SubscriptionRemoveModal } from '@condo/domains/subscription/components/SubscriptionSettingsContent/SubscriptionRemoveModal/SubscriptionRemoveModal'
 import { SUBSCRIPTION_PAYMENT_TYPE_INVOICE, SUBSCRIPTION_PLAN_TYPE_FEATURE } from '@condo/domains/subscription/constants'
 import { getOutstandingPayments } from '@condo/domains/subscription/utils/subscriptionPlanAlerts'
@@ -27,6 +28,7 @@ import { getOutstandingPayments } from '@condo/domains/subscription/utils/subscr
 import { useCancelSubscriptionFeatures } from './useCancelSubscriptionFeatures'
 import { useOrganizationSubscription } from './useOrganizationSubscription'
 
+import type { SubscriptionInvoiceModalInvoice } from '@condo/domains/subscription/components/SubscriptionInvoiceModal/SubscriptionInvoiceModal'
 import type { PlanAlertType } from '@condo/domains/subscription/utils/subscriptionPlanAlerts'
 
 const { publicRuntimeConfig } = getConfig()
@@ -55,6 +57,8 @@ type PaymentRow = {
     multiPaymentId: string | null
     /** Several contexts can share one invoice (a plan bought together with features); those collapse into a single row */
     invoiceId: string | null
+    /** Set for an invoice still waiting for its payment, so its requisites can be shown on demand */
+    invoice: SubscriptionInvoiceModalInvoice | null
 }
 
 type RemovableFeature = {
@@ -96,6 +100,7 @@ export const usePaymentHistoryModal = () => {
     const [isModalOpen, setIsModalOpen] = useState(false)
     const [featuresToRemove, setFeaturesToRemove] = useState<ReadonlyArray<RemovableFeature>>([])
     const [isHelpModalOpen, setIsHelpModalOpen] = useState(false)
+    const [invoiceToView, setInvoiceToView] = useState<SubscriptionInvoiceModalInvoice | null>(null)
 
     const organizationId = organization?.id || ''
     const { offset } = useMemo(() => parseQuery(router.query), [router.query])
@@ -109,6 +114,7 @@ export const usePaymentHistoryModal = () => {
     const StatusColumnTitle = intl.formatMessage({ id: 'subscription.paymentHistory.column.status' })
     const DocumentsColumnTitle = intl.formatMessage({ id: 'subscription.paymentHistory.column.documents' })
     const DownloadReceiptLabel = intl.formatMessage({ id: 'subscription.paymentHistory.downloadReceipt' })
+    const ViewInvoiceLabel = intl.formatMessage({ id: 'subscription.paymentHistory.viewInvoice' })
     const InvoiceLabel = intl.formatMessage({ id: 'subscription.paymentHistory.paymentMethod.invoice' })
     const NeedHelpLabel = intl.formatMessage({ id: 'subscription.paymentHistory.needHelp' })
     const HelpModalTitle = intl.formatMessage({ id: 'subscription.paymentHistory.helpModal.title' })
@@ -154,6 +160,21 @@ export const usePaymentHistoryModal = () => {
         new Date(),
     ), [unpaidData, activatedData])
 
+    // Subscription contexts sharing the invoice the user wants to see, their code names are shown inside the modal
+    const invoiceToViewContexts = useMemo(() => {
+        if (!invoiceToView?.id) return []
+        return (unpaidData?.unpaidSubscriptions ?? [])
+            .filter(context => context?.invoice?.id === invoiceToView.id)
+    }, [invoiceToView, unpaidData])
+
+    const handleViewInvoice = useCallback((invoice: SubscriptionInvoiceModalInvoice) => {
+        setInvoiceToView(invoice)
+    }, [])
+
+    const closeInvoiceView = useCallback(() => {
+        setInvoiceToView(null)
+    }, [])
+
     const unpaidRows = useMemo<PaymentRow[]>(() => outstandingPayments.map(({ context, type }) => ({
         id: context.id,
         createdAt: context.createdAt,
@@ -166,6 +187,7 @@ export const usePaymentHistoryModal = () => {
         unpaid: { type },
         multiPaymentId: null,
         invoiceId: context.invoice?.id ?? null,
+        invoice: context.invoice ?? null,
     })), [outstandingPayments, getPlanLabel])
 
     // Unpaid rows are prepended on page 1 only, so paid rows there fill whatever room is left,
@@ -202,6 +224,7 @@ export const usePaymentHistoryModal = () => {
             unpaid: null,
             multiPaymentId: record.frozenPaymentInfo?.multiPaymentId ?? null,
             invoiceId: record.frozenPaymentInfo?.invoice?.id ?? null,
+            invoice: null,
         }
     }), [data, getPlanLabel])
 
@@ -344,6 +367,17 @@ export const usePaymentHistoryModal = () => {
             key: 'documents',
             width: '15%',
             render: (_, row) => {
+                // An invoice still waiting for its payment is not a paid document yet, but its requisites can be viewed
+                if (row.unpaid?.type === 'invoicePending' && row.invoice) {
+                    return (
+                        <Typography.Link
+                            id={`subscription-payment-history-${row.invoice.id}-invoice-link`}
+                            onClick={() => handleViewInvoice(row.invoice)}
+                        >
+                            {ViewInvoiceLabel}
+                        </Typography.Link>
+                    )
+                }
                 if (!row.multiPaymentId) return '—'
                 // TODO(DOMA-13128): Add check page in condo
                 const receiptUrl = `${CONDO_RB_DOMAIN}/check/${row.multiPaymentId}`
@@ -354,7 +388,7 @@ export const usePaymentHistoryModal = () => {
                 )
             },
         },
-    ], [DateColumnTitle, PlanColumnTitle, PaymentMethodColumnTitle, AmountColumnTitle, StatusColumnTitle, DocumentsColumnTitle, InvoiceLabel, DownloadReceiptLabel, intl, getCardTypeLabel, renderStatus])
+    ], [DateColumnTitle, PlanColumnTitle, PaymentMethodColumnTitle, AmountColumnTitle, StatusColumnTitle, DocumentsColumnTitle, InvoiceLabel, DownloadReceiptLabel, ViewInvoiceLabel, handleViewInvoice, intl, getCardTypeLabel, renderStatus])
 
     const getRowId = useCallback((row: PaymentRow) => row.id, [])
 
@@ -430,6 +464,12 @@ export const usePaymentHistoryModal = () => {
                         rowKey={getRowId}
                     />
                 </Modal>
+                <SubscriptionInvoiceModal
+                    open={Boolean(invoiceToView)}
+                    invoice={invoiceToView}
+                    subscriptionContexts={invoiceToViewContexts}
+                    onCancel={closeInvoiceView}
+                />
                 <SubscriptionRemoveModal
                     open={featuresToRemove.length > 0}
                     onCancel={() => setFeaturesToRemove([])}
@@ -469,7 +509,7 @@ export const usePaymentHistoryModal = () => {
                 )}
             </>
         )
-    }, [hidePaidFeatures, canManageSubscriptions, removableGroups, removableFeatures, intl, RemoveAllLabel, RemoveManyLabel, NeedHelpLabel, featuresToRemove, isModalOpen, closeModal, PaymentHistoryTitle, loading, rows, columns, totalCount, getRowId, activeServiceContext, cancelLoading, handleRemoveConfirm, isHelpModalOpen, HelpModalTitle, HelpModalDescription, HelpModalEmailLabel, HelpModalBotLabel])
+    }, [hidePaidFeatures, canManageSubscriptions, removableGroups, removableFeatures, intl, RemoveAllLabel, RemoveManyLabel, NeedHelpLabel, featuresToRemove, isModalOpen, closeModal, PaymentHistoryTitle, loading, rows, columns, totalCount, getRowId, activeServiceContext, cancelLoading, handleRemoveConfirm, isHelpModalOpen, HelpModalTitle, HelpModalDescription, HelpModalEmailLabel, HelpModalBotLabel, invoiceToView, invoiceToViewContexts, closeInvoiceView])
 
     return {
         PaymentHistoryModal,

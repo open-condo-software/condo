@@ -3628,6 +3628,7 @@
   "subscription.paymentHistory.column.status": "Status",
   "subscription.paymentHistory.column.documents": "Payment documents",
   "subscription.paymentHistory.paymentMethod.invoice": "Invoice",
+  "subscription.paymentHistory.viewInvoice": "View invoice",
   "subscription.paymentHistory.status.paid": "Paid",
   "subscription.paymentHistory.needHelp": "Need help",
   "subscription.paymentHistory.helpModal.title": "Write to support",
