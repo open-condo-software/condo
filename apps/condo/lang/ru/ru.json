@@ -3425,6 +3425,8 @@
   "subscription.featureTable.ai": "AI-инструменты",
   "subscription.activation.trial.title": "🎉 Пробный период «{planName}» активирован!",
   "subscription.activation.trial.description": "Тариф «{planName}» активен на {days} дней. Это время, чтобы протестировать каждый инструмент для максимальной эффективности.",
+  "subscription.activation.invoice.title": "Счет выставлен",
+  "subscription.activation.invoice.description": "Ожидаем оплату. Как только получим, предоставим доступ ко всем функциям",
   "subscription.activation.paid.standard.title": "📋 Заявка на оплату принята",
   "subscription.activation.paid.standard.description": "Наш менеджер свяжется с вами в течение дня, подтвердит детали и завершит оформление",
   "subscription.activation.paid.custom.title": "🚀 «{planName}»: запрос получен",
