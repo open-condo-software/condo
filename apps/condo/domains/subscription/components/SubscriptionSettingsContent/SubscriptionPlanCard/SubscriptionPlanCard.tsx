@@ -24,6 +24,9 @@ import type { ServicePlanView } from '@condo/domains/subscription/hooks/useSubsc
 import type { PlanAlert } from '@condo/domains/subscription/utils/subscriptionPlanAlerts'
 
 
+/** Alerts that mean the subscription is waiting for its payment or the payment is already overdue */
+const PAYMENT_ALERT_TYPES: ReadonlySet<PlanAlert['type']> = new Set(['invoicePending', 'invoiceExpired', 'cardFailed'])
+
 type TrialContext = { subscriptionPlan?: { id?: string } | null }
 
 type SubscriptionPlanCardProps = {
@@ -221,9 +224,9 @@ export const SubscriptionPlanCard: React.FC<SubscriptionPlanCardProps> = ({
     const hasPaymentMethodForActivePlan = Boolean(isActive && activeServiceContext?.bindingId)
     // A paid plan links to its payments and cards however it was paid, a trial has nothing to show there yet
     const isPaidActivePlan = isActive && isPaid
-    // An alert about a pending invoice carries its own history link, so the foot link would only repeat it
-    const hasPendingInvoiceAlert = alerts.some(alert => alert.type === 'invoicePending')
-    const showPaymentHistoryLink = isPaidActivePlan && hasPaymentHistory && !hasPendingInvoiceAlert
+    // The history is shown only while the subscription is connected, awaiting payment or overdue
+    const hasPaymentAlert = alerts.some(alert => PAYMENT_ALERT_TYPES.has(alert.type))
+    const showPaymentHistoryLink = hasPaymentHistory && (isPaidActivePlan || hasPaymentAlert)
     const showLinkedCardsLink = isPaidActivePlan && hasPaymentMethod
 
     /**
@@ -306,7 +309,6 @@ export const SubscriptionPlanCard: React.FC<SubscriptionPlanCardProps> = ({
                                 onChangeIndex={setActiveAlertIndex}
                                 onInvoiceAction={onInvoiceAction}
                                 onViewInvoice={openInvoiceModal}
-                                onOpenPaymentHistory={openPaymentHistoryModal}
                             />
 
                             {(showPaymentHistoryLink || showLinkedCardsLink) && (
