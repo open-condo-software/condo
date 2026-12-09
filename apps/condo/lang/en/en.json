@@ -3425,6 +3425,8 @@
   "subscription.featureTable.ai": "AI tools",
   "subscription.activation.trial.title": "🎉 Trial period «{planName}» activated!",
   "subscription.activation.trial.description": "Plan «{planName}» is active for {days} days. This is time to test every tool for maximum efficiency.",
+  "subscription.activation.invoice.title": "Invoice issued",
+  "subscription.activation.invoice.description": "Awaiting payment. As soon as we receive it, we will give you access to all features",
   "subscription.activation.paid.standard.title": "📋 Payment request accepted",
   "subscription.activation.paid.standard.description": "Our manager will contact you within a day to confirm details and complete the registration.",
   "subscription.activation.paid.custom.title": "🚀 «{planName}»: request received",

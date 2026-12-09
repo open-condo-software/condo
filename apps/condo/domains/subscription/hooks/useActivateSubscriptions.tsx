@@ -76,7 +76,17 @@ export const useActivateSubscriptions = () => {
                 description: intl.formatMessage({ id: 'subscription.activation.trial.description' }, { planName, days: trialDays }),
                 duration: 5,
             })
-        } else if (!includesServicePlan && paymentType !== 'invoice') {
+        } else if (paymentType === 'invoice') {
+            notification.success({
+                message: (
+                    <Typography.Text strong size='large'>
+                        {intl.formatMessage({ id: 'subscription.activation.invoice.title' })}
+                    </Typography.Text>
+                ),
+                description: intl.formatMessage({ id: 'subscription.activation.invoice.description' }),
+                duration: 5,
+            })
+        } else if (!includesServicePlan) {
             notification.success({
                 message: (
                     <Typography.Text strong size='large'>
