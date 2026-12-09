@@ -5,10 +5,10 @@ import { useIntl } from '@open-condo/next/intl'
 import { Alert, Carousel, Space, Tag, Typography } from '@open-condo/ui'
 import { colors } from '@open-condo/ui/colors'
 
-import type { PlanAlert } from '@condo/domains/subscription/utils/subscriptionPlanAlerts'
+import type { PlanAlert, PlanAlertInvoice } from '@condo/domains/subscription/utils/subscriptionPlanAlerts'
 
 
-const WARNING_ALERT_TYPES: ReadonlySet<PlanAlert['type']> = new Set(['invoicePending', 'trial'])
+const WARNING_ALERT_TYPES: ReadonlySet<PlanAlert['type']> = new Set(['trial'])
 
 const HIDDEN_BADGE_ALERT_TYPES: ReadonlySet<PlanAlert['type']> = new Set(['invoiceExpired'])
 
@@ -18,6 +18,8 @@ type SubscriptionPlanAlertsProps = {
     alerts: ReadonlyArray<PlanAlert>
     onChangeIndex: (index: number) => void
     onInvoiceAction: (alert: PlanAlert) => void
+    onViewInvoice: (invoice: PlanAlertInvoice) => void
+    onOpenPaymentHistory: () => void
 }
 
 type PlanAlertBadgeProps = {
@@ -46,20 +48,27 @@ export const PlanAlertBadge: React.FC<PlanAlertBadgeProps> = ({ alert }) => {
     return <Tag bgColor={badge.bgColor} textColor={colors.white}>{badge.text}</Tag>
 }
 
-const PlanAlertSlide: React.FC<{ alert: PlanAlert, onInvoiceAction: (alert: PlanAlert) => void }> = ({ alert, onInvoiceAction }) => {
+type PlanAlertSlideProps = {
+    alert: PlanAlert
+    onInvoiceAction: (alert: PlanAlert) => void
+    onViewInvoice: (invoice: PlanAlertInvoice) => void
+    onOpenPaymentHistory: () => void
+}
+
+const PlanAlertSlide: React.FC<PlanAlertSlideProps> = ({ alert, onInvoiceAction, onViewInvoice, onOpenPaymentHistory }) => {
     const intl = useIntl()
 
     const names = alert.planNames.map(name => `«${name}»`).join(', ')
     const date = alert.deadline ? dayjs(alert.deadline).format('D MMMM YYYY') : ''
-    const scopedTitleId = (type: 'invoicePending' | 'invoiceExpired' | 'cardFailed') =>
+    const scopedTitleId = (type: 'invoiceExpired' | 'cardFailed') =>
         `subscription.planCard.alert.${type}.${alert.scope}.title` as FormatjsIntl.Message['ids']
 
     let title: string | null = null
     let description: string
     switch (alert.type) {
         case 'invoicePending':
-            title = intl.formatMessage({ id: scopedTitleId('invoicePending') }, { names, date })
-            description = intl.formatMessage({ id: 'subscription.planCard.alert.invoicePending.description' })
+            title = intl.formatMessage({ id: 'subscription.planCard.alert.invoicePending.title' })
+            description = intl.formatMessage({ id: 'subscription.planCard.alert.invoicePending.description' }, { date })
             break
         case 'invoiceExpired':
             title = intl.formatMessage({ id: scopedTitleId('invoiceExpired') }, { names })
@@ -78,27 +87,45 @@ const PlanAlertSlide: React.FC<{ alert: PlanAlert, onInvoiceAction: (alert: Plan
             break
     }
 
-    // A pending invoice is asked for once more, an expired one is replaced by a new registration
-    const body = (alert.type === 'invoiceExpired' || alert.type === 'invoicePending') && alert.priceIds.length > 0 ? (
+    // A pending invoice is shown as issued, an expired one is replaced by a new registration
+    const body = alert.type === 'invoicePending' && alert.invoice ? (
+        <Space size={4} direction='vertical'>
+            {description}
+            <Typography.Link size='small' onClick={() => onViewInvoice(alert.invoice)}>
+                {intl.formatMessage({ id: 'subscription.paymentHistory.viewInvoice' })}
+            </Typography.Link>
+        </Space>
+    ) : alert.type === 'invoiceExpired' && alert.priceIds.length > 0 ? (
         <Space size={4} direction='vertical'>
             {description}
             <Typography.Link size='small' onClick={() => onInvoiceAction(alert)}>
-                {intl.formatMessage({ id: `subscription.planCard.alert.${alert.type}.action` })}
+                {intl.formatMessage({ id: 'subscription.planCard.alert.invoiceExpired.action' })}
             </Typography.Link>
         </Space>
     ) : description
 
+    const alertType = alert.type === 'invoicePending'
+        ? 'info'
+        : WARNING_ALERT_TYPES.has(alert.type) ? 'warning' : 'error'
+
     // The message slot is a heading: an alert that is one plain sentence keeps it in the body instead
     return (
-        <Alert
-            type={WARNING_ALERT_TYPES.has(alert.type) ? 'warning' : 'error'}
-            message={title ?? undefined}
-            description={title ? body : description}
-        />
+        <Space size={4} direction='vertical' width='100%'>
+            <Alert
+                type={alertType}
+                message={title ?? undefined}
+                description={title ? body : description}
+            />
+            {alert.type === 'invoicePending' && (
+                <Typography.Link size='small' onClick={onOpenPaymentHistory}>
+                    {intl.formatMessage({ id: 'subscription.paymentHistory.title' })}
+                </Typography.Link>
+            )}
+        </Space>
     )
 }
 
-export const SubscriptionPlanAlerts: React.FC<SubscriptionPlanAlertsProps> = ({ alerts, onChangeIndex, onInvoiceAction }) => {
+export const SubscriptionPlanAlerts: React.FC<SubscriptionPlanAlertsProps> = ({ alerts, onChangeIndex, onInvoiceAction, onViewInvoice, onOpenPaymentHistory }) => {
     /** The card itself selects the plan, clicks inside the alerts must not do that */
     const stopSelection = useCallback((event: React.MouseEvent) => event.stopPropagation(), [])
     // the badge on top of the card names the alert currently on screen, so it follows the carousel
@@ -116,7 +143,13 @@ export const SubscriptionPlanAlerts: React.FC<SubscriptionPlanAlertsProps> = ({ 
                 beforeChange={handleBeforeChange}
             >
                 {alerts.map(alert => (
-                    <PlanAlertSlide key={alert.key} alert={alert} onInvoiceAction={onInvoiceAction} />
+                    <PlanAlertSlide
+                        key={alert.key}
+                        alert={alert}
+                        onInvoiceAction={onInvoiceAction}
+                        onViewInvoice={onViewInvoice}
+                        onOpenPaymentHistory={onOpenPaymentHistory}
+                    />
                 ))}
             </Carousel>
         </div>
