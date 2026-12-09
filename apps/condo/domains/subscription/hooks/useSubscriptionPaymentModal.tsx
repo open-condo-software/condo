@@ -239,6 +239,8 @@ export const useSubscriptionPaymentModal = ({
 
     const openModal = useCallback(() => {
         if (hidePaidFeatures) return
+        setInvoice(null)
+        setSubscriptionContexts(null)
         setSelectedMethod('card')
         setOpen(true)
     }, [hidePaidFeatures])
@@ -262,6 +264,13 @@ export const useSubscriptionPaymentModal = ({
     }, [registerSubscriptionContext, closeModal])
 
     const handleIssueInvoice = useCallback(async () => {
+        // The bundle is already registered and the cart is consumed, so just reopen the issued invoice instead of registering a duplicate
+        if (invoice) {
+            setIsOpenInvoiceModal(true)
+            closeModal()
+            return
+        }
+
         const { isSuccessfully, result } = await registerSubscriptionContext({ paymentType: 'invoice' })
         const invoiceData = result?.invoice || null
         const contextsData = result?.subscriptionContexts ?? []
@@ -272,7 +281,7 @@ export const useSubscriptionPaymentModal = ({
             setIsRequisitesCopied(false)
             closeModal()
         }
-    }, [registerSubscriptionContext, closeModal, setIsOpenInvoiceModal])
+    }, [registerSubscriptionContext, closeModal, invoice, setIsOpenInvoiceModal])
 
     const handleCopyRequisites = useCallback(async () => {
         if (!requisitesText || isRequisitesCopied) return
@@ -292,9 +301,12 @@ export const useSubscriptionPaymentModal = ({
     }, [])
 
     const handlePayByCard = useCallback(() => {
-        closeInvoiceModal()
-        openModal()
-    }, [closeInvoiceModal, openModal])
+        // Keep the issued invoice so returning to the invoice option reopens it instead of registering a new one
+        setIsOpenInvoiceModal(false)
+        setIsRequisitesCopied(false)
+        setSelectedMethod('card')
+        setOpen(true)
+    }, [])
 
     const handlePrintPdf = useCallback(async () => {
         setIsPdfLoading(true)
