@@ -103,8 +103,15 @@
   "components.common.createAppContext.createAppForm.actions.back": "Back",
   "components.common.createAppContext.createAppForm.actions.create": "Create",
 
-  "components.docs.docActionButton.actions.copy.short.label": "Copy",
+  "components.docs.docActionButton.actions.copyMD.short.label": "Copy",
+  "components.docs.docActionButton.actions.copyMD.full.label": "Copy article",
+  "components.docs.docActionButton.actions.copyMD.full.description": "As Markdown for LLMs",
   "components.docs.docActionButton.actions.copied.label": "Copied",
+  "components.docs.docActionButton.actions.viewMD.label": "View as Markdown",
+  "components.docs.docActionButton.actions.viewMD.description": "View this page as plain text",
+  "components.docs.docActionButton.actions.openIn.label": "Open in {serviceName}",
+  "components.docs.docActionButton.actions.openIn.description": "Ask {serviceName} about this page",
+  "components.docs.docActionButton.actions.edit.label": "Edit article on Github",
 
   "components.docs.widgets.amountDistributionCalculator.paymentSettings.title": "Payment settings",
   "components.docs.widgets.amountDistributionCalculator.paymentSettings.amount.title": "Payment amount",
