@@ -7219,6 +7219,7 @@ export const GetOrganizationUnpaidSubscriptionsDocument = gql`
     }
     subscriptionPlanPricingRule {
       id
+      codeName
       price
       currencyCode
     }
@@ -7228,6 +7229,19 @@ export const GetOrganizationUnpaidSubscriptionsDocument = gql`
     renewalCancelledAt
     invoice {
       id
+      number
+      toPay
+      currencyCode
+      publishedAt
+      createdAt
+      rows {
+        name
+        count
+        toPay
+        currencyCode
+        measure
+        isMin
+      }
     }
     frozenPaymentInfo {
       paymentMethod {
