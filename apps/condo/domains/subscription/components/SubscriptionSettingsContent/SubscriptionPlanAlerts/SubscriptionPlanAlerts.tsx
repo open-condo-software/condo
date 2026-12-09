@@ -1,6 +1,7 @@
 import dayjs from 'dayjs'
 import React, { useCallback } from 'react'
 
+import { Bill } from '@open-condo/icons'
 import { useIntl } from '@open-condo/next/intl'
 import { Alert, Carousel, Space, Tag, Typography } from '@open-condo/ui'
 import { colors } from '@open-condo/ui/colors'
@@ -91,14 +92,14 @@ const PlanAlertSlide: React.FC<PlanAlertSlideProps> = ({ alert, onInvoiceAction,
     const body = alert.type === 'invoicePending' && alert.invoice ? (
         <Space size={4} direction='vertical'>
             {description}
-            <Typography.Link size='small' onClick={() => onViewInvoice(alert.invoice)}>
+            <Typography.Link size='medium' onClick={() => onViewInvoice(alert.invoice)}>
                 {intl.formatMessage({ id: 'subscription.paymentHistory.viewInvoice' })}
             </Typography.Link>
         </Space>
     ) : alert.type === 'invoiceExpired' && alert.priceIds.length > 0 ? (
         <Space size={4} direction='vertical'>
             {description}
-            <Typography.Link size='small' onClick={() => onInvoiceAction(alert)}>
+            <Typography.Link size='medium' onClick={() => onInvoiceAction(alert)}>
                 {intl.formatMessage({ id: 'subscription.planCard.alert.invoiceExpired.action' })}
             </Typography.Link>
         </Space>
@@ -108,6 +109,8 @@ const PlanAlertSlide: React.FC<PlanAlertSlideProps> = ({ alert, onInvoiceAction,
         ? 'info'
         : WARNING_ALERT_TYPES.has(alert.type) ? 'warning' : 'error'
 
+    const showIcon = alert.type === 'invoicePending'
+
     // The message slot is a heading: an alert that is one plain sentence keeps it in the body instead
     return (
         <Space size={4} direction='vertical' width='100%'>
@@ -115,11 +118,15 @@ const PlanAlertSlide: React.FC<PlanAlertSlideProps> = ({ alert, onInvoiceAction,
                 type={alertType}
                 message={title ?? undefined}
                 description={title ? body : description}
+                showIcon={showIcon}
             />
             {alert.type === 'invoicePending' && (
-                <Typography.Link size='small' onClick={onOpenPaymentHistory}>
-                    {intl.formatMessage({ id: 'subscription.paymentHistory.title' })}
-                </Typography.Link>
+                <Space size={4}>
+                    <Bill size='small' />
+                    <Typography.Link size='medium' onClick={onOpenPaymentHistory}>
+                        {intl.formatMessage({ id: 'subscription.paymentHistory.title' })}
+                    </Typography.Link>
+                </Space>
             )}
         </Space>
     )
