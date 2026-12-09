@@ -514,6 +514,7 @@ export const usePaymentHistoryModal = () => {
     return {
         PaymentHistoryModal,
         openModal,
+        openInvoiceModal: handleViewInvoice,
         hasPaymentHistory: !hidePaidFeatures && hasPaymentHistory,
     }
 }

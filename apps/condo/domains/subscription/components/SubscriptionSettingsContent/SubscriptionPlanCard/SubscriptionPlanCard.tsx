@@ -216,12 +216,14 @@ export const SubscriptionPlanCard: React.FC<SubscriptionPlanCardProps> = ({
     const { LinkedCardsModal, openModal: openLinkedCardsModal, hasPaymentMethod } = useLinkedCardsModal({
         onCardUnbound: refetchActivatedSubscriptions,
     })
-    const { PaymentHistoryModal, openModal: openPaymentHistoryModal, hasPaymentHistory } = usePaymentHistoryModal()
+    const { PaymentHistoryModal, openModal: openPaymentHistoryModal, openInvoiceModal, hasPaymentHistory } = usePaymentHistoryModal()
 
     const hasPaymentMethodForActivePlan = Boolean(isActive && activeServiceContext?.bindingId)
     // A paid plan links to its payments and cards however it was paid, a trial has nothing to show there yet
     const isPaidActivePlan = isActive && isPaid
-    const showPaymentHistoryLink = isPaidActivePlan && hasPaymentHistory
+    // An alert about a pending invoice carries its own history link, so the foot link would only repeat it
+    const hasPendingInvoiceAlert = alerts.some(alert => alert.type === 'invoicePending')
+    const showPaymentHistoryLink = isPaidActivePlan && hasPaymentHistory && !hasPendingInvoiceAlert
     const showLinkedCardsLink = isPaidActivePlan && hasPaymentMethod
 
     /**
@@ -303,6 +305,8 @@ export const SubscriptionPlanCard: React.FC<SubscriptionPlanCardProps> = ({
                                 alerts={alerts}
                                 onChangeIndex={setActiveAlertIndex}
                                 onInvoiceAction={onInvoiceAction}
+                                onViewInvoice={openInvoiceModal}
+                                onOpenPaymentHistory={openPaymentHistoryModal}
                             />
 
                             {(showPaymentHistoryLink || showLinkedCardsLink) && (
