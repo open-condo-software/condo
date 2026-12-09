@@ -9,6 +9,8 @@ import { getCookie, setCookie, deleteCookie } from 'cookies-next'
 import get from 'lodash/get'
 import { NextPageContext } from 'next'
 
+import { UUID_REGEXP } from '@condo/domains/common/constants/regexps'
+
 
 export const ACTIVE_EMPLOYEE_COOKIE_NAME = 'organizationLinkId'
 
@@ -27,7 +29,9 @@ export async function prefetchOrganizationEmployee (args: PrefetchOrganizationEm
 
     const activeEmployeeId = getCookie(ACTIVE_EMPLOYEE_COOKIE_NAME, { req: context?.req, res: context?.res }) || null
 
-    if (activeEmployeeId) {
+    // NOTE: the cookie may contain an invalid id (for example, the "null" string).
+    // A query with such an id fails, so the page responds with 500 until the cookie is changed
+    if (activeEmployeeId && UUID_REGEXP.test(activeEmployeeId)) {
         const response = await apolloClient.query<GetActiveOrganizationEmployeeQuery, GetActiveOrganizationEmployeeQueryVariables>({
             query: GetActiveOrganizationEmployeeDocument,
             variables: {
