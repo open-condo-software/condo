@@ -51,7 +51,7 @@ type PaymentRow = {
     card: { paymentSystem?: string | null, cardNumber?: string | null } | null
     amount: { value: string, currencyCode: string } | null
     /** Null for a paid row, otherwise what is wrong with the payment */
-    unpaid: { type: PlanAlertType, daysLeft: number } | null
+    unpaid: { type: PlanAlertType } | null
     multiPaymentId: string | null
     /** Several contexts can share one invoice (a plan bought together with features); those collapse into a single row */
     invoiceId: string | null
@@ -154,7 +154,7 @@ export const usePaymentHistoryModal = () => {
         new Date(),
     ), [unpaidData, activatedData])
 
-    const unpaidRows = useMemo<PaymentRow[]>(() => outstandingPayments.map(({ context, type, daysLeft }) => ({
+    const unpaidRows = useMemo<PaymentRow[]>(() => outstandingPayments.map(({ context, type }) => ({
         id: context.id,
         createdAt: context.createdAt,
         planLabel: getPlanLabel(context.subscriptionPlan),
@@ -163,7 +163,7 @@ export const usePaymentHistoryModal = () => {
         amount: context.subscriptionPlanPricingRule?.price && context.subscriptionPlanPricingRule?.currencyCode
             ? { value: context.subscriptionPlanPricingRule.price, currencyCode: context.subscriptionPlanPricingRule.currencyCode }
             : null,
-        unpaid: { type, daysLeft },
+        unpaid: { type },
         multiPaymentId: null,
         invoiceId: context.invoice?.id ?? null,
     })), [outstandingPayments, getPlanLabel])
@@ -277,7 +277,7 @@ export const usePaymentHistoryModal = () => {
             case 'invoicePending':
                 return (
                     <Tag bgColor={colors.orange[5]} textColor={colors.white}>
-                        {intl.formatMessage({ id: 'subscription.planCard.badge.invoicePending' }, { days: row.unpaid.daysLeft })}
+                        {intl.formatMessage({ id: 'subscription.planCard.badge.invoicePending' })}
                     </Tag>
                 )
             case 'invoiceExpired':
