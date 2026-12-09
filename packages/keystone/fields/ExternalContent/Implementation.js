@@ -232,7 +232,7 @@ class ExternalContentImplementation extends Implementation {
         // Generate publicUrl using adapter's method
         // This ensures consistent URL generation with other file fields
         // For cloud adapters, this returns middleware URL (not direct signed URL) so links don't expire
-        const publicUrl = this.adapter.publicUrl({
+        const publicUrl = await this.adapter.publicUrl({
             filename: originalFilename,
             originalFilename,
             id,

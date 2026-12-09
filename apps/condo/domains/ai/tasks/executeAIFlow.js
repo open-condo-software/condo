@@ -149,7 +149,7 @@ const executeAIFlow = async (executionAIFlowTask, additionalContext = {}) => {
                 const originalFilename = fileMeta.originalFilename || attachment.name
                 const fileSize = Number(fileRecord.fileSize)
 
-                const url = fileAdapter.publicUrl({
+                const url = await fileAdapter.publicUrl({
                     id: fileRecord.id,
                     filename: fileMeta.filename,
                     originalFilename,

@@ -1,19 +1,26 @@
 const conf = require('@open-condo/config')
-const { getKVClient } = require('@open-condo/keystone/kv')
 const { getLogger } = require('@open-condo/keystone/logging')
 const { find } = require('@open-condo/keystone/schema')
 
 const logger = getLogger('file-clients')
 
-const CACHE_TTL_SEC = 60 * 60
+/**
+ * File clients map.
+ *
+ * env mode: FILE_UPLOAD_CONFIG only.
+ * database mode: env clients, then enabled non-deleted FileUploadClient rows.
+ * The merged map is kept in memory until MEMORY_TTL_MS. The next read loads it again.
+ */
+
+const MEMORY_TTL_MS = 60 * 1000
 const SOURCE_ENV = 'env'
 const SOURCE_DATABASE = 'database'
 
-// One key for the whole merged map. Used only when FILE_UPLOAD_CLIENTS_SOURCE=database.
-const CACHE_KEY = 'file_upload_clients'
+let memoryClients = null
+let memoryExpiresAt = 0
+let loadPromise = null
 
-let refreshPromise = null
-
+// Returns "env" or "database". Throws on an unknown FILE_UPLOAD_CLIENTS_SOURCE value.
 function getClientsSource () {
     const value = conf['FILE_UPLOAD_CLIENTS_SOURCE']
     if (!value || value === SOURCE_ENV) {
@@ -27,12 +34,7 @@ function getClientsSource () {
     )
 }
 
-// Key-value storage is used only when clients are loaded from the database. getKVClient keeps the connection.
-function getCacheClient () {
-    if (getClientsSource() !== SOURCE_DATABASE) return null
-    return getKVClient('file-upload-clients', 'regular') || null
-}
-
+// Clients from FILE_UPLOAD_CONFIG. Always the merge base.
 function parseEnvFileClients () {
     const raw = conf['FILE_UPLOAD_CONFIG']
     if (!raw) {
@@ -81,64 +83,7 @@ function mergeFileClients (envClients, dbRows) {
     return result
 }
 
-function parseCachedClients (raw) {
-    if (!raw) return null
-    try {
-        const parsed = JSON.parse(raw)
-        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null
-        return parsed
-    } catch (err) {
-        logger.warn({ msg: 'File upload clients cache entry is not valid JSON', err })
-        return null
-    }
-}
-
-async function readCachedClients () {
-    const client = getCacheClient()
-    if (!client) return null
-    return parseCachedClients(await client.get(CACHE_KEY))
-}
-
-async function writeCachedClients (clients) {
-    const client = getCacheClient()
-    if (!client) return
-    await client.set(CACHE_KEY, JSON.stringify(clients), 'EX', CACHE_TTL_SEC)
-}
-
-async function clearFileClientsCache () {
-    refreshPromise = null
-    const client = getCacheClient()
-    if (!client) return
-    try {
-        await client.del(CACHE_KEY)
-    } catch (err) {
-        logger.error({ msg: 'Failed to drop file upload clients cache', err })
-    }
-}
-
 // Env clients, then enabled non-deleted FileUploadClient rows on top.
-async function rewriteFileClientsCache () {
-    refreshPromise = null
-    if (getClientsSource() !== SOURCE_DATABASE) return null
-
-    try {
-        const clients = await loadClientsFromDatabase()
-        await writeCachedClients(clients)
-        return clients
-    } catch (err) {
-        logger.error({ msg: 'Failed to rewrite file upload clients cache', err })
-        const client = getCacheClient()
-        if (client) {
-            try {
-                await client.del(CACHE_KEY)
-            } catch (invalidateErr) {
-                logger.error({ msg: 'Failed to invalidate file upload clients cache', err: invalidateErr })
-            }
-        }
-        return null
-    }
-}
-
 async function loadClientsFromDatabase () {
     const envClients = parseEnvFileClients()
     const rows = await find('FileUploadClient', {
@@ -148,57 +93,57 @@ async function loadClientsFromDatabase () {
     return mergeFileClients(envClients, rows)
 }
 
-async function refreshFileClientsCache () {
-    let clients
-    try {
-        clients = await loadClientsFromDatabase()
-    } catch (err) {
-        logger.error({ msg: 'Failed to load FileUploadClient rows', err })
-        throw err
-    }
-
-    try {
-        await writeCachedClients(clients)
-    } catch (err) {
-        logger.error({ msg: 'Failed to store file upload clients cache', err })
-    }
-    return clients
+// Forget the in-memory map. The next getFileClients loads it again.
+function dropMemoryClients () {
+    memoryClients = null
+    memoryExpiresAt = 0
+    loadPromise = null
 }
 
 /**
  * Resolve the effective file clients map.
- * Environment clients are always the base.
- * In database mode every read comes from the cached map. The database is queried only
- * when that key is missing (process start or after the TTL). A FileUploadClient write
- * rewrites the key immediately.
+ * In database mode the memory copy is reused until MEMORY_TTL_MS, then the next call loads the database.
  *
- * @param {{ keystone?: object }} [_options]
  * @returns {Promise<Record<string, { secret: string, name?: string }>>}
  */
-async function getFileClients (_options = {}) {
+async function getFileClients () {
     if (getClientsSource() === SOURCE_ENV) {
         return parseEnvFileClients()
     }
-
-    try {
-        const cached = await readCachedClients()
-        if (cached) return cached
-    } catch (err) {
-        logger.error({ msg: 'Failed to read file upload clients cache', err })
+    if (memoryClients && Date.now() < memoryExpiresAt) {
+        return memoryClients
     }
+    if (loadPromise) return loadPromise
 
-    if (refreshPromise) return refreshPromise
+    loadPromise = loadClientsFromDatabase()
+        .then((clients) => {
+            memoryClients = clients
+            memoryExpiresAt = Date.now() + MEMORY_TTL_MS
+            return clients
+        })
+        .catch((err) => {
+            logger.error({ msg: 'Failed to load FileUploadClient rows', err })
+            throw err
+        })
+        .finally(() => {
+            loadPromise = null
+        })
 
-    refreshPromise = refreshFileClientsCache().finally(() => {
-        refreshPromise = null
-    })
+    return loadPromise
+}
 
-    return refreshPromise
+// Tests reset the memory copy between cases.
+async function clearFileClientsCache () {
+    dropMemoryClients()
+}
+
+// FileUploadClient afterChange. This process drops its copy; other processes refill after the TTL.
+async function rewriteFileClientsCache () {
+    dropMemoryClients()
 }
 
 module.exports = {
-    CACHE_KEY,
-    CACHE_TTL_SEC,
+    MEMORY_TTL_MS,
     SOURCE_ENV,
     SOURCE_DATABASE,
     getClientsSource,

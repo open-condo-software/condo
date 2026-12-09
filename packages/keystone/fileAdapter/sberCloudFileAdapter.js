@@ -11,7 +11,7 @@ const isString = require('lodash/isString')
 
 const { SERVER_URL, SBERCLOUD_OBS_CONFIG } = require('@open-condo/config')
 const conf = require('@open-condo/config')
-const { getFileClients, parseEnvFileClients } = require('@open-condo/files/fileClients')
+const { getFileClients } = require('@open-condo/files/fileClients')
 const { getLogger } = require('@open-condo/keystone/logging')
 
 const { UUID_REGEXP } = require('./constants')
@@ -281,7 +281,7 @@ class SberCloudFileAdapter {
         return `${id}${path.extname(originalFilename).replace(forbiddenCharacters, '')}` // will skip adding originalFilename
     }
 
-    publicUrl ({ filename, originalFilename, ...props }, user, fileClients) {
+    async publicUrl ({ filename, originalFilename, ...props }, user, fileClients) {
         // It is possible to sign public URL here and to return the signed URL with access token without using middleware.
         // We are using middleware on the following reasons
         // 1. we want file urls to point to our server
@@ -297,7 +297,7 @@ class SberCloudFileAdapter {
                 throw new Error('FILE_SECRET is not configured')
             }
 
-            const clients = fileClients || parseEnvFileClients()
+            const clients = fileClients || await getFileClients()
             sign = jwt.sign({ id: props.id, filename, fileClientId: folder, user }, clients[folder]?.secret || conf['FILE_SECRET'], { expiresIn: '1h', algorithm: 'HS256' })
         }
         if (this.shouldResolveDirectUrl) {

@@ -8,7 +8,7 @@ const { get, isEmpty, isString, isNil } = require('lodash')
 
 const conf = require('@open-condo/config')
 const { SERVER_URL, AWS_CONFIG } = require('@open-condo/config')
-const { getFileClients, parseEnvFileClients } = require('@open-condo/files/fileClients')
+const { getFileClients } = require('@open-condo/files/fileClients')
 const { getLogger } = require('@open-condo/keystone/logging')
 
 const { UUID_REGEXP } = require('./constants')
@@ -170,7 +170,7 @@ class AwsFileAdapter {
         return `${id}${path.extname(originalFilename).replace(forbiddenCharacters, '')}`
     }
 
-    publicUrl ({ filename, originalFilename, ...props }, user, fileClients) {
+    async publicUrl ({ filename, originalFilename, ...props }, user, fileClients) {
         let folder = this.folder
         let sign
         if ('meta' in props && props['meta']['fileClientId']) {
@@ -178,7 +178,7 @@ class AwsFileAdapter {
             if (!conf['FILE_SECRET']) {
                 throw new Error('FILE_SECRET is not configured')
             }
-            const clients = fileClients || parseEnvFileClients()
+            const clients = fileClients || await getFileClients()
             sign = jwt.sign({ id: props.id, filename, fileClientId: folder, user }, clients[folder]?.secret || conf['FILE_SECRET'], { expiresIn: '1h', algorithm: 'HS256' })
         }
 

@@ -140,7 +140,7 @@ class CustomFile extends FileWithUTF8Name.implementation {
                 const fileClients = await getFileClients()
 
                 return {
-                    publicUrl: this.fileAdapter.publicUrl(itemValues, user, fileClients),
+                    publicUrl: await this.fileAdapter.publicUrl(itemValues, user, fileClients),
                     ...itemValues,
                 }
             },
