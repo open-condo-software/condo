@@ -45,7 +45,7 @@ const ALL_RESIDENT_BILLING_RECEIPTS_FIELDS = {
     serviceConsumer: 'ServiceConsumer',
 }
 
-const getFile = (receipt, contacts) => {
+const getFile = async (receipt, contacts) => {
     if (isNil(receipt.file)) {
         return receipt.file
     }
@@ -67,7 +67,7 @@ const getFile = (receipt, contacts) => {
         return null
     }
 
-    const publicUrl = Adapter.publicUrl({ filename: file.filename })
+    const publicUrl = await Adapter.publicUrl({ filename: file.filename })
 
     return {
         file: { ...file, publicUrl },
@@ -178,14 +178,14 @@ const AllResidentBillingReceiptsService = new GQLCustomSchema('AllResidentBillin
                     })),
                 )
 
-                receiptsForConsumer.forEach(receipt => {
+                for (const receipt of receiptsForConsumer) {
                     const restrictionKey = buildPdfReceiptsRestrictionKey(
                         get(receipt, ['context', 'organization', 'id']),
                         get(receipt, ['context', 'integration', 'id'])
                     )
                     const file = pdfReceiptsRestrictionKeys.has(restrictionKey)
                         ? null
-                        : getFile(receipt, contacts)
+                        : await getFile(receipt, contacts)
                     processedReceipts.push({
                         id: receipt.id,
                         dv: receipt.dv,
@@ -207,7 +207,7 @@ const AllResidentBillingReceiptsService = new GQLCustomSchema('AllResidentBillin
                         isPayable: receipt.isPayable,
                         updatedAt: receipt.updatedAt,
                     })
-                })
+                }
 
                 //
                 // Set receipt.paid field and calculate fees

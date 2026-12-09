@@ -8,7 +8,7 @@ const get = require('lodash/get')
 const isEmpty = require('lodash/isEmpty')
 
 const conf = require('@open-condo/config')
-const { getFileClients, parseEnvFileClients } = require('@open-condo/files/fileClients')
+const { getFileClients } = require('@open-condo/files/fileClients')
 const { AwsFileAdapter, AWSFilesMiddleware } = require('@open-condo/keystone/fileAdapter/awsFileAdapter')
 const { SberCloudFileAdapter, OBSFilesMiddleware } = require('@open-condo/keystone/fileAdapter/sberCloudFileAdapter')
 
@@ -75,12 +75,12 @@ class LocalFileAdapter extends BaseLocalFileAdapter {
         return createReadStream(this.getFilePath(file))
     }
 
-    publicUrl ({ filename, ...props }, user, fileClients) {
+    async publicUrl ({ filename, ...props }, user, fileClients) {
         if ('meta' in props && props['meta']['fileClientId']) {
             const meta = props['meta']
 
             const fileClientId = meta.sourceFileClientId || meta.fileClientId
-            const clients = fileClients || parseEnvFileClients()
+            const clients = fileClients || await getFileClients()
             let sign
             if (user !== null) {
                 if (!conf['FILE_SECRET']) {
