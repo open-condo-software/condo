@@ -669,7 +669,7 @@ export const useSubscriptionPaymentModal = ({
                                                         type='primary'
                                                         icon={isRequisitesCopied ? <Check size='small' /> : <Copy size='small' />}
                                                         children={CopyRequisitesMessage}
-                                                        disabled={!requisitesText || isRequisitesCopied}
+                                                        disabled={!requisitesText}
                                                         onClick={handleCopyRequisites}
                                                     />
                                                 </Col>
