@@ -18,6 +18,7 @@ const {
     CHANGE_USER_PASSWORD_TYPE,
     CHANGE_OR_VERIFY_USER_EMAIL_TYPE,
     CHANGE_TWO_FACTOR_AUTHENTICATION_TYPE,
+    FIND_ORGANIZATIONS_BY_ADDRESS_TYPE,
 } = require('@condo/domains/user/constants/limits')
 const { getIdentifierType } = require('@condo/domains/user/utils/identifiers')
 const {
@@ -30,6 +31,7 @@ const {
     ChangeUserPassword,
     ChangeOrVerifyUserEmail,
     ChangeTwoFactorAuthentication,
+    FindOrganizationsByAddressResetter,
 } = require('@condo/domains/user/utils/limits/resetters')
 
 
@@ -43,6 +45,7 @@ const resetters = {
     [CHANGE_USER_PASSWORD_TYPE]: new ChangeUserPassword(),
     [CHANGE_OR_VERIFY_USER_EMAIL_TYPE]: new ChangeOrVerifyUserEmail(),
     [CHANGE_TWO_FACTOR_AUTHENTICATION_TYPE]: new ChangeTwoFactorAuthentication(),
+    [FIND_ORGANIZATIONS_BY_ADDRESS_TYPE]: new FindOrganizationsByAddressResetter(),
 }
 
 const ERRORS = {

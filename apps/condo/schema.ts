@@ -92902,7 +92902,8 @@ export type ResetUserLimitAction = {
    * checkUserExistence: ["ip", "phone"],
    * changeUserPassword: ["ip"],
    * changeOrVerifyUserEmail: ["ip", "uuid", "email"],
-   * ChangeTwoFactorAuthentication: ["ip", "uuid"]
+   * ChangeTwoFactorAuthentication: ["ip", "uuid"],
+   * findOrganizationsByAddress: ["uuid"]
    */
   identifier?: Maybe<Scalars['String']['output']>;
   newId?: Maybe<Scalars['String']['output']>;
@@ -92910,7 +92911,7 @@ export type ResetUserLimitAction = {
   reason?: Maybe<Scalars['String']['output']>;
   /**  Client-side device identification used for the anti-fraud detection. Example `{ "dv":1, "fingerprint":"VaxSw2aXZa"}`. Where the `fingerprint` should be the same for the same devices and it's not linked to the user ID. It's the device ID like browser / mobile application / remote system  */
   sender?: Maybe<SenderField>;
-  /**  Type of limit to reset. Possible values: ["email", "sms", "rateLimit", "findOrganizationsByTin", "auth", "checkUserExistence", "changeUserPassword", "changeOrVerifyUserEmail", "ChangeTwoFactorAuthentication"]  */
+  /**  Type of limit to reset. Possible values: ["email", "sms", "rateLimit", "findOrganizationsByTin", "auth", "checkUserExistence", "changeUserPassword", "changeOrVerifyUserEmail", "ChangeTwoFactorAuthentication", "findOrganizationsByAddress"]  */
   type?: Maybe<ResetUserLimitActionTypeType>;
   updatedAt?: Maybe<Scalars['String']['output']>;
   /**  Identifies a user, which has updated this record. It is a technical connection, that can represent real users, as well as automated systems (bots, scripts). This field should not participate in business logic.  */
@@ -93159,6 +93160,7 @@ export enum ResetUserLimitActionTypeType {
   ChangeUserPassword = 'changeUserPassword',
   CheckUserExistence = 'checkUserExistence',
   Email = 'email',
+  FindOrganizationsByAddress = 'findOrganizationsByAddress',
   FindOrganizationsByTin = 'findOrganizationsByTin',
   RateLimit = 'rateLimit',
   Sms = 'sms'

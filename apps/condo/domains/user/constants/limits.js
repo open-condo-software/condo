@@ -1,3 +1,5 @@
+//NOTE(YEgorLu): values should not contain "-", as GQL does not allow it in schemas
+
 const SMS_COUNTER_LIMIT_TYPE = 'sms'
 const EMAIL_COUNTER_LIMIT_TYPE = 'email'
 const FIND_ORGANIZATION_BY_TIN_TYPE = 'findOrganizationsByTin'
@@ -7,6 +9,7 @@ const CHECK_USER_EXISTENCE_TYPE = 'checkUserExistence'
 const CHANGE_USER_PASSWORD_TYPE = 'changeUserPassword'
 const CHANGE_OR_VERIFY_USER_EMAIL_TYPE = 'changeOrVerifyUserEmail'
 const CHANGE_TWO_FACTOR_AUTHENTICATION_TYPE = 'ChangeTwoFactorAuthentication'
+const FIND_ORGANIZATIONS_BY_ADDRESS_TYPE = 'findOrganizationsByAddress'
 
 module.exports = {
     SMS_COUNTER_LIMIT_TYPE,
@@ -18,4 +21,5 @@ module.exports = {
     CHANGE_USER_PASSWORD_TYPE,
     CHANGE_OR_VERIFY_USER_EMAIL_TYPE,
     CHANGE_TWO_FACTOR_AUTHENTICATION_TYPE,
+    FIND_ORGANIZATIONS_BY_ADDRESS_TYPE,
 }
