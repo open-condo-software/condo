@@ -1,5 +1,5 @@
-import { identity } from 'lodash'
 import get from 'lodash/get'
+import identity from 'lodash/identity'
 import React from 'react'
 import { styled } from 'storybook/theming'
 
