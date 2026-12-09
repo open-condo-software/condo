@@ -3463,7 +3463,7 @@
   "subscription.planCard.alert.trial.description": "Не забудьте оплатить тариф до истечения пробного периода, иначе мы не сможем продлить его",
   "subscription.planCard.alert.trialExpired.title": "Оплатите тариф",
   "subscription.planCard.alert.trialExpired.description": "Чтобы продолжать пользоваться всеми опциями",
-  "subscription.planCard.badge.invoicePending": "{days, plural, one {Остался # день} few {Осталось # дня} many {Осталось # дней} other {Осталось # дней}} на оплату",
+  "subscription.planCard.badge.invoicePending": "Ожидаем оплату",
   "subscription.planCard.badge.invoiceExpired": "Счёт не оплачен",
   "subscription.planCard.badge.cardFailed": "Оплата не прошла",
   "subscription.planCard.requestPending": "Заявка обрабатывается",

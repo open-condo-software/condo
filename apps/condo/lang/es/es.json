@@ -3463,7 +3463,7 @@
   "subscription.planCard.alert.trial.description": "No olvide pagar el plan antes de que termine el período de prueba, de lo contrario no podremos renovarlo",
   "subscription.planCard.alert.trialExpired.title": "Paga el plan",
   "subscription.planCard.alert.trialExpired.description": "Para seguir usando todas las funciones",
-  "subscription.planCard.badge.invoicePending": "{days, plural, one {Queda # día} other {Quedan # días}} para pagar",
+  "subscription.planCard.badge.invoicePending": "Esperando pago",
   "subscription.planCard.badge.invoiceExpired": "Factura no pagada",
   "subscription.planCard.badge.cardFailed": "Pago fallido",
   "subscription.planCard.requestPending": "Solicitud pendiente",

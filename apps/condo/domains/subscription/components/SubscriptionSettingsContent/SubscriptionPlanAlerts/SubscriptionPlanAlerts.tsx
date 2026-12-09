@@ -10,6 +10,10 @@ import type { PlanAlert } from '@condo/domains/subscription/utils/subscriptionPl
 
 const WARNING_ALERT_TYPES: ReadonlySet<PlanAlert['type']> = new Set(['invoicePending', 'trial'])
 
+const HIDDEN_BADGE_ALERT_TYPES: ReadonlySet<PlanAlert['type']> = new Set(['invoiceExpired'])
+
+export const hasPlanAlertBadge = (alert: PlanAlert): boolean => !HIDDEN_BADGE_ALERT_TYPES.has(alert.type)
+
 type SubscriptionPlanAlertsProps = {
     alerts: ReadonlyArray<PlanAlert>
     onChangeIndex: (index: number) => void
@@ -24,12 +28,11 @@ type PlanAlertBadgeProps = {
 export const PlanAlertBadge: React.FC<PlanAlertBadgeProps> = ({ alert }) => {
     const intl = useIntl()
 
-    const badges: Record<PlanAlert['type'], { text: string, bgColor: string }> = {
+    const badges: Partial<Record<PlanAlert['type'], { text: string, bgColor: string }>> = {
         cardFailed: { text: intl.formatMessage({ id: 'subscription.planCard.badge.cardFailed' }), bgColor: colors.red[5] },
-        invoiceExpired: { text: intl.formatMessage({ id: 'subscription.planCard.badge.invoiceExpired' }), bgColor: colors.red[5] },
         trialExpired: { text: intl.formatMessage({ id: 'subscription.planCard.badge.trialExpired' }), bgColor: colors.gray[7] },
         invoicePending: {
-            text: intl.formatMessage({ id: 'subscription.planCard.badge.invoicePending' }, { days: alert.daysLeft }),
+            text: intl.formatMessage({ id: 'subscription.planCard.badge.invoicePending' }),
             bgColor: colors.orange[5],
         },
         trial: {
@@ -37,9 +40,10 @@ export const PlanAlertBadge: React.FC<PlanAlertBadgeProps> = ({ alert }) => {
             bgColor: colors.orange[5],
         },
     }
-    const { text, bgColor } = badges[alert.type]
+    const badge = badges[alert.type]
+    if (!badge) return null
 
-    return <Tag bgColor={bgColor} textColor={colors.white}>{text}</Tag>
+    return <Tag bgColor={badge.bgColor} textColor={colors.white}>{badge.text}</Tag>
 }
 
 const PlanAlertSlide: React.FC<{ alert: PlanAlert, onInvoiceAction: (alert: PlanAlert) => void }> = ({ alert, onInvoiceAction }) => {

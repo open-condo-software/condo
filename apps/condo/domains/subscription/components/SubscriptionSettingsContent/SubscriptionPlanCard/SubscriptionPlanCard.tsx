@@ -18,7 +18,7 @@ import { formatAmount, isIndividualPrice } from '@condo/domains/subscription/uti
 
 import styles from './SubscriptionPlanCard.module.css'
 
-import { PlanAlertBadge, SubscriptionPlanAlerts } from '../SubscriptionPlanAlerts/SubscriptionPlanAlerts'
+import { hasPlanAlertBadge, PlanAlertBadge, SubscriptionPlanAlerts } from '../SubscriptionPlanAlerts/SubscriptionPlanAlerts'
 
 import type { ServicePlanView } from '@condo/domains/subscription/hooks/useSubscriptionPlansPage'
 import type { PlanAlert } from '@condo/domains/subscription/utils/subscriptionPlanAlerts'
@@ -271,11 +271,11 @@ export const SubscriptionPlanCard: React.FC<SubscriptionPlanCardProps> = ({
                 onKeyDown={handleKeyDown}
                 id={`subscription-plan-card-${plan.id}`}
             >
-                {badgeAlert ? (
+                {badgeAlert && hasPlanAlertBadge(badgeAlert) ? (
                     <span className={styles.badge}>
                         <PlanAlertBadge alert={badgeAlert} />
                     </span>
-                ) : (
+                ) : badgeAlert ? null : (
                     <SubscriptionPlanBadge
                         isActivePlan={isActive}
                         hasTrialExpired={Boolean(activatedTrial)}
