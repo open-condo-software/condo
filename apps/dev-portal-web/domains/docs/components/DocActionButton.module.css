@@ -1,0 +1,3 @@
+.doc-action-button :global(button) {
+  color: var(--condo-global-color-gray-7);
+}

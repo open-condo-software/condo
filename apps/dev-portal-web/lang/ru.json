@@ -103,6 +103,9 @@
   "components.common.createAppContext.createAppForm.actions.back": "Назад",
   "components.common.createAppContext.createAppForm.actions.create": "Создать",
 
+  "components.docs.docActionButton.actions.copy.short.label": "Копировать",
+  "components.docs.docActionButton.actions.copied.label": "Скопировано",
+
   "components.docs.widgets.amountDistributionCalculator.paymentSettings.title": "Параметры платежа",
   "components.docs.widgets.amountDistributionCalculator.paymentSettings.amount.title": "Сумма платежа",
   "components.docs.widgets.amountDistributionCalculator.paymentSettings.fee.title": "Комиссия с платежа",

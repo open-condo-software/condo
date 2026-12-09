@@ -103,6 +103,9 @@
   "components.common.createAppContext.createAppForm.actions.back": "Back",
   "components.common.createAppContext.createAppForm.actions.create": "Create",
 
+  "components.docs.docActionButton.actions.copy.short.label": "Copy",
+  "components.docs.docActionButton.actions.copied.label": "Copied",
+
   "components.docs.widgets.amountDistributionCalculator.paymentSettings.title": "Payment settings",
   "components.docs.widgets.amountDistributionCalculator.paymentSettings.amount.title": "Payment amount",
   "components.docs.widgets.amountDistributionCalculator.paymentSettings.fee.title": "Payment fee",
