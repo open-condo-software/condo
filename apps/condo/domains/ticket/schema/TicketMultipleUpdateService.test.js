@@ -10,7 +10,7 @@ const { createTestOrganization, createTestOrganizationEmployeeRole, createTestOr
 const { createTestProperty } = require('@condo/domains/property/utils/testSchema')
 const { CLOSED_STATUS_TYPE, PROCESSING_STATUS_TYPE, COMPLETED_STATUS_TYPE } = require('@condo/domains/ticket/constants')
 const { STATUS_IDS } = require('@condo/domains/ticket/constants/statusTransitions')
-const { createTestTicket, ticketMultipleUpdateByTestClient } = require('@condo/domains/ticket/utils/testSchema')
+const { createTestTicket, updateTestTicket, ticketMultipleUpdateByTestClient } = require('@condo/domains/ticket/utils/testSchema')
 const { makeClientWithSupportUser, makeClientWithNewRegisteredAndLoggedInUser } = require('@condo/domains/user/utils/testSchema')
 
 const sender = { dv: 1, fingerprint: faker.random.alphaNumeric(8) }
@@ -184,6 +184,21 @@ describe('TicketMultipleUpdateService', () => {
                 })
 
                 expect(data2.status.type).toEqual(COMPLETED_STATUS_TYPE)
+            })
+
+            it('should return deleted ticket without changes', async () => {
+                const [deletedTicket] = await updateTestTicket(admin, ticket.id, { deletedAt: new Date().toISOString() })
+
+                const [data] = await ticketMultipleUpdateByTestClient(employeeUser, {
+                    id: ticket.id,
+                    data: validTicketStatusUpdateData,
+                })
+
+                expect(data.id).toEqual(ticket.id)
+                expect(data.status.id).toEqual(ticket.status.id)
+                expect(data.deletedAt).toEqual(deletedTicket.deletedAt)
+                expect(data.updatedAt).toEqual(deletedTicket.updatedAt)
+                expect(data.v).toEqual(deletedTicket.v)
             })
         })
     })
