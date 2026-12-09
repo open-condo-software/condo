@@ -1,7 +1,6 @@
 import dayjs from 'dayjs'
 import React, { useCallback } from 'react'
 
-import { Bill } from '@open-condo/icons'
 import { useIntl } from '@open-condo/next/intl'
 import { Alert, Carousel, Space, Tag, Typography } from '@open-condo/ui'
 import { colors } from '@open-condo/ui/colors'
@@ -20,7 +19,6 @@ type SubscriptionPlanAlertsProps = {
     onChangeIndex: (index: number) => void
     onInvoiceAction: (alert: PlanAlert) => void
     onViewInvoice: (invoice: PlanAlertInvoice) => void
-    onOpenPaymentHistory: () => void
 }
 
 type PlanAlertBadgeProps = {
@@ -53,10 +51,9 @@ type PlanAlertSlideProps = {
     alert: PlanAlert
     onInvoiceAction: (alert: PlanAlert) => void
     onViewInvoice: (invoice: PlanAlertInvoice) => void
-    onOpenPaymentHistory: () => void
 }
 
-const PlanAlertSlide: React.FC<PlanAlertSlideProps> = ({ alert, onInvoiceAction, onViewInvoice, onOpenPaymentHistory }) => {
+const PlanAlertSlide: React.FC<PlanAlertSlideProps> = ({ alert, onInvoiceAction, onViewInvoice }) => {
     const intl = useIntl()
 
     const names = alert.planNames.map(name => `«${name}»`).join(', ')
@@ -120,19 +117,11 @@ const PlanAlertSlide: React.FC<PlanAlertSlideProps> = ({ alert, onInvoiceAction,
                 description={title ? body : description}
                 showIcon={showIcon}
             />
-            {alert.type === 'invoicePending' && (
-                <Space size={4}>
-                    <Bill size='small' />
-                    <Typography.Link size='medium' onClick={onOpenPaymentHistory}>
-                        {intl.formatMessage({ id: 'subscription.paymentHistory.title' })}
-                    </Typography.Link>
-                </Space>
-            )}
         </Space>
     )
 }
 
-export const SubscriptionPlanAlerts: React.FC<SubscriptionPlanAlertsProps> = ({ alerts, onChangeIndex, onInvoiceAction, onViewInvoice, onOpenPaymentHistory }) => {
+export const SubscriptionPlanAlerts: React.FC<SubscriptionPlanAlertsProps> = ({ alerts, onChangeIndex, onInvoiceAction, onViewInvoice }) => {
     /** The card itself selects the plan, clicks inside the alerts must not do that */
     const stopSelection = useCallback((event: React.MouseEvent) => event.stopPropagation(), [])
     // the badge on top of the card names the alert currently on screen, so it follows the carousel
@@ -155,7 +144,6 @@ export const SubscriptionPlanAlerts: React.FC<SubscriptionPlanAlertsProps> = ({ 
                         alert={alert}
                         onInvoiceAction={onInvoiceAction}
                         onViewInvoice={onViewInvoice}
-                        onOpenPaymentHistory={onOpenPaymentHistory}
                     />
                 ))}
             </Carousel>
