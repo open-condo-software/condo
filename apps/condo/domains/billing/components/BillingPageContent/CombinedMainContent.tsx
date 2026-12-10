@@ -18,6 +18,7 @@ import {
     getTransferredPaymentSort,
 } from '@condo/domains/acquiring/utils/paymentFilters'
 import { AccrualsTab } from '@condo/domains/billing/components/BillingPageContent/AccrualsTab'
+import { AcquiringVerificationContent } from '@condo/domains/billing/components/BillingPageContent/AcquiringVerificationContent'
 import { B2BAppBillingTab } from '@condo/domains/billing/components/BillingPageContent/B2BAppBillingTab'
 import { useBillingAndAcquiringContexts } from '@condo/domains/billing/components/BillingPageContent/ContextProvider'
 import { EmptyContent } from '@condo/domains/billing/components/BillingPageContent/EmptyContent'
@@ -147,16 +148,23 @@ export const CombinedMainContent: React.FC = () => {
         return billingContexts.filter(({ status }) => status === CONTEXT_FINISHED_STATUS)
     }, [billingContexts])
 
-    const inactiveAcquiringContexts = useMemo(() => {
-        return acquiringContexts.filter(({ status }) => status !== CONTEXT_FINISHED_STATUS)
-    }, [acquiringContexts])
     const activeAcquiringContexts = useMemo(() => {
         return acquiringContexts.filter(({ status }) => status === AcquiringContextStatusType.Finished || status === AcquiringContextStatusType.Verification)
     }, [acquiringContexts])
+    const hasIncompleteAcquiringContexts = useMemo(() => {
+        return acquiringContexts.some(({ status }) => (
+            status !== AcquiringContextStatusType.Finished
+            && status !== AcquiringContextStatusType.Verification
+        ))
+    }, [acquiringContexts])
+    const hasAcquiringContextInVerification = useMemo(() => {
+        return acquiringContexts.some(({ status }) => status === AcquiringContextStatusType.Verification)
+    }, [acquiringContexts])
 
-    const isSetupCompleted = useMemo(() => {
-        return activeBillingContexts.length > 0 && inactiveAcquiringContexts.length === 0 && activeAcquiringContexts.length > 0
-    }, [activeAcquiringContexts, activeBillingContexts, inactiveAcquiringContexts.length])
+    // Verification blocks payments, but finished billing can already serve accruals.
+    const isBillingWorkspaceAvailable = useMemo(() => {
+        return activeBillingContexts.length > 0 && !hasIncompleteAcquiringContexts && activeAcquiringContexts.length > 0
+    }, [activeAcquiringContexts.length, activeBillingContexts.length, hasIncompleteAcquiringContexts])
 
     const billingIntegrationsExtensionTabs: ExtensionTabType[] = useMemo(() => {
         return activeBillingContexts
@@ -183,11 +191,11 @@ export const CombinedMainContent: React.FC = () => {
     const extensionTabKeys = useMemo(() => extensionAppTabs.map(({ id }) => `${EXTENSION_TAB_KEY}-${id}`), [extensionAppTabs])
 
     const availableTabs = useMemo(() => [
-        !isSetupCompleted && canManageIntegrations && SETUP_TAB_KEY,
-        canReadPayments && isSetupCompleted && PAYMENTS_TAB_KEY,
-        canReadBillingReceipts && isSetupCompleted &&  ACCRUALS_TAB_KEY,
+        !isBillingWorkspaceAvailable && canManageIntegrations && SETUP_TAB_KEY,
+        canReadPayments && isBillingWorkspaceAvailable && PAYMENTS_TAB_KEY,
+        canReadBillingReceipts && isBillingWorkspaceAvailable && ACCRUALS_TAB_KEY,
         ...extensionTabKeys,
-    ].filter(Boolean), [canManageIntegrations, canReadBillingReceipts, canReadPayments, extensionTabKeys, isSetupCompleted])
+    ].filter(Boolean), [canManageIntegrations, canReadBillingReceipts, canReadPayments, extensionTabKeys, isBillingWorkspaceAvailable])
     const activeTab = useMemo(() => availableTabs.includes(tab) ? tab : availableTabs[0], [availableTabs, tab])
 
     const {
@@ -200,7 +208,8 @@ export const CombinedMainContent: React.FC = () => {
         billingContexts,
         acquiringContexts,
     })
-    const isPaymentsRouteReady = activeTab === PAYMENTS_TAB_KEY
+    const isPaymentsRouteReady = !hasAcquiringContextInVerification
+        && activeTab === PAYMENTS_TAB_KEY
         && tab === activeTab
         && type === activeType
     const isPaymentsFilterInitialized = usePaymentsDateFilterInitialization(
@@ -258,22 +267,26 @@ export const CombinedMainContent: React.FC = () => {
 
         return hasLastReport ? <AccrualsTab /> : <EmptyContent />
     }, [activeType, hasLastReport, registryUploadApp])
+    const paymentsTabContent = useMemo(() => {
+        if (hasAcquiringContextInVerification) return <AcquiringVerificationContent />
+        if (!isPaymentsFilterInitialized) return <Loader />
+
+        return <PaymentsTab type={activeType as ViewTypes} />
+    }, [activeType, hasAcquiringContextInVerification, isPaymentsFilterInitialized])
 
     const items = useMemo<Array<TabItem>>(() => {
         const result: Array<TabItem> = [
-            canManageIntegrations && !isSetupCompleted && {
+            canManageIntegrations && !isBillingWorkspaceAvailable && {
                 label: AccrualsSetupTabTitle,
                 key: SETUP_TAB_KEY,
                 children:  <SetupTab acquiringContexts={acquiringContexts}/>,
             },
-            canReadPayments && isSetupCompleted && {
+            canReadPayments && isBillingWorkspaceAvailable && {
                 label: PaymentsTabTitle,
                 key: PAYMENTS_TAB_KEY,
-                children: isPaymentsFilterInitialized
-                    ? <PaymentsTab type={activeType as ViewTypes} />
-                    : <Loader />,
+                children: paymentsTabContent,
             },
-            canReadBillingReceipts && isSetupCompleted && {
+            canReadBillingReceipts && isBillingWorkspaceAvailable && {
                 label: AccrualsTabTitle,
                 key: ACCRUALS_TAB_KEY,
                 children: accrualsTabContent,
@@ -298,7 +311,7 @@ export const CombinedMainContent: React.FC = () => {
         })
 
         return result
-    }, [AccrualsSetupTabTitle, AccrualsTabTitle, PaymentsTabTitle, accrualsTabContent, acquiringContexts, activeType, canManageIntegrations, canReadBillingReceipts, canReadPayments, extensionAppTabs, isPaymentsFilterInitialized, isSetupCompleted])
+    }, [AccrualsSetupTabTitle, AccrualsTabTitle, PaymentsTabTitle, accrualsTabContent, acquiringContexts, canManageIntegrations, canReadBillingReceipts, canReadPayments, extensionAppTabs, isBillingWorkspaceAvailable, paymentsTabContent])
 
     return (
         <Tabs
