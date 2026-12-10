@@ -13,3 +13,12 @@
 .doc-action-overlay :global(.ant-dropdown-menu-item-icon) {
   margin-top: 4px;
 }
+
+.doc-action-icon {
+  transform: translateY(2px) rotate(0);
+  transition: transform 0.2s ease-in-out;
+}
+
+:global(.ant-dropdown-open) .doc-action-icon {
+  transform: translateY(2px) rotate(180deg);
+}

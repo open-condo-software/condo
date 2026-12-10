@@ -111,6 +111,7 @@
   "components.docs.docActionButton.actions.viewMD.description": "Открыть текстовую версию данной статьи",
   "components.docs.docActionButton.actions.openIn.label": "Открыть в {serviceName}",
   "components.docs.docActionButton.actions.openIn.description": "Спросить у {serviceName} про эту статью",
+  "components.docs.docActionButton.actions.openIn.prompt": "Прочитай статью {url} и ответь на вопросы по её содержанию",
   "components.docs.docActionButton.actions.edit.label": "Редактировать статью на Github",
 
   "components.docs.widgets.amountDistributionCalculator.paymentSettings.title": "Параметры платежа",

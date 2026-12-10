@@ -1,22 +1,61 @@
 import { Dropdown } from 'antd'
+import getConfig from 'next/config'
+import { useRouter } from 'next/router'
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { useIntl } from 'react-intl'
 
-import { Copy, Check, RefreshCw } from '@open-condo/icons'
+import { Copy, Check, RefreshCw, ChevronDown } from '@open-condo/icons'
 import { Space, Typography } from '@open-condo/ui'
+
+import { ChatGPT } from '@/domains/common/components/icons/ChatGPT'
+import { Claude } from '@/domains/common/components/icons/Claude'
+import { Github } from '@/domains/common/components/icons/Github'
+import { Markdown } from '@/domains/common/components/icons/Markdown'
+import { DEFAULT_LOCALE } from '@/domains/common/constants/locales'
 
 import styles from './DocActionButton.module.css'
 
 import type { MenuProps } from 'antd'
 
+const { publicRuntimeConfig: { serviceUrl } } = getConfig()
+
 const COPIED_TEXT_STATE_TIMEOUT_MS = 2_000
+const TRIGGER = ['click'] as const
 
 type CopyState = 'idle' | 'copying' | 'copied'
+
+type WindowUrlOptions = { window: Window }
+type NextUrlOptions = {
+    asPath: string
+    locale: string
+}
+
+type MDUrlOptions = WindowUrlOptions | NextUrlOptions
+
 type MenuActionProps = {
     title: string
     description?: string
 }
-type DocActionButtonProps = Record<string, never>
+type DocActionButtonProps = {
+    editUrl?: string
+}
+
+
+function getMDUrl (options: MDUrlOptions): string {
+    // NOTE: window prioritized
+    if ('window' in options) {
+        const u = new URL(`${window.location.pathname}.md`, window.location.origin)
+        return u.toString()
+    }
+
+    // Otherwise recreate url from Next.js
+    const pathWithLocale = `/${options.locale}${options.asPath}`
+    const u = new URL(pathWithLocale, serviceUrl)
+    u.search = ''
+    u.hash = ''
+
+    return u.toString()
+}
 
 const MenuItemLabel: React.FC<MenuActionProps> = ({ title, description }) => {
     return (
@@ -29,7 +68,8 @@ const MenuItemLabel: React.FC<MenuActionProps> = ({ title, description }) => {
     )
 }
 
-export const DocActionButton: React.FC<DocActionButtonProps> = () => {
+export const DocActionButton: React.FC<DocActionButtonProps> = ({ editUrl }) => {
+
     const intl = useIntl()
     const CopyShortLabel = intl.formatMessage({ id: 'components.docs.docActionButton.actions.copyMD.short.label' })
     const CopiedLabel = intl.formatMessage({ id: 'components.docs.docActionButton.actions.copied.label' })
@@ -43,6 +83,16 @@ export const DocActionButton: React.FC<DocActionButtonProps> = () => {
     const AskGPTDescription = intl.formatMessage({ id: 'components.docs.docActionButton.actions.openIn.description' }, { serviceName: 'ChatGPT' })
     const AskClaudeLabel = intl.formatMessage({ id: 'components.docs.docActionButton.actions.openIn.label' }, { serviceName: 'Claude' })
     const AskClaudeDescription = intl.formatMessage({ id: 'components.docs.docActionButton.actions.openIn.description' }, { serviceName: 'Claude' })
+
+    const { asPath, locale = DEFAULT_LOCALE } = useRouter()
+    const [markdownUrl, setMarkdownUrl] = useState(() => getMDUrl({ asPath, locale }))
+    useEffect(() => {
+        if (typeof window !== 'undefined') {
+            setMarkdownUrl(getMDUrl({ window }))
+        }
+    }, [])
+
+    const LLMPromptMessage = intl.formatMessage({ id: 'components.docs.docActionButton.actions.openIn.prompt' }, { url: markdownUrl })
 
     const [markDownArticle, setMarkDownArticle] = useState<string | null>(null)
     const [copyState, setCopyState] = useState<CopyState>('idle')
@@ -61,10 +111,8 @@ export const DocActionButton: React.FC<DocActionButtonProps> = () => {
 
     const fetchRemoteArticle = useCallback(async () => {
         if (markDownArticle) return markDownArticle
-        const articlePath = window.location.pathname
-        const mdArticlePath = `${articlePath}.md`
 
-        const response = await fetch(mdArticlePath)
+        const response = await fetch(markdownUrl)
         if (response.status === 200) {
             const article = await response.text()
             setMarkDownArticle(article)
@@ -73,7 +121,7 @@ export const DocActionButton: React.FC<DocActionButtonProps> = () => {
         }
 
         return markDownArticle
-    }, [markDownArticle])
+    }, [markDownArticle, markdownUrl])
 
     const onCopyClick = useCallback(() => {
         setCopyState('copying')
@@ -100,50 +148,104 @@ export const DocActionButton: React.FC<DocActionButtonProps> = () => {
 
     const items: MenuProps['items'] = useMemo(() => {
 
-        return [
-            {
-                key: 'copy-md',
-                icon:  copyState === 'copying' ? <RefreshCw size='small'/> : CopyIcon,
-                label: <MenuItemLabel title={CopyFullLabel} description={CopyFullDescription}/>,
-                onClick: onCopyClick,
-                disabled: copyState === 'copying',
-            },
-            {
-                key: 'view-md',
-                label: <MenuItemLabel title={ViewMarkdownLabel} description={ViewMarkdownDescription}/>,
-            },
-            {
-                key: 'copy-divider',
-                type: 'divider',
-            },
-            {
-                key: 'open-in-chat-gpt',
-                label: <MenuItemLabel title={AskGPTLabel} description={AskGPTDescription}/>,
-            },
-            {
-                key: 'open-in-claude',
-                label: <MenuItemLabel title={AskClaudeLabel} description={AskClaudeDescription}/>,
-            },
-            {
-                key: 'apps-divider',
-                type: 'divider',
-            },
-            {
-                key: 'edit',
-                label: <MenuItemLabel title={EditLabel}/>,
-            },
+        const gptUrl = new URL('https://chat.openai.com')
+        gptUrl.searchParams.set('q', LLMPromptMessage)
+
+        const claudeUrl = new URL('https://claude.ai/new')
+        claudeUrl.searchParams.set('q', LLMPromptMessage)
+
+
+        const basicItemGroups = [
+            [
+                {
+                    key: 'copy-md',
+                    icon:  copyState === 'copying' ? <RefreshCw size='small'/> : CopyIcon,
+                    label: <MenuItemLabel title={CopyFullLabel} description={CopyFullDescription}/>,
+                    onClick: onCopyClick,
+                    disabled: copyState === 'copying',
+                },
+                {
+                    key: 'view-md',
+                    icon: <Markdown size='small'/>,
+                    label: (
+                        <a href={markdownUrl} target='_blank' rel='noopener noreferrer'>
+                            <MenuItemLabel title={ViewMarkdownLabel} description={ViewMarkdownDescription}/>,
+                        </a>
+                    ),
+                },
+            ],
+            [
+                {
+                    key: 'open-in-chat-gpt',
+                    icon: <ChatGPT size='small'/>,
+                    label: (
+                        <a href={gptUrl.toString()} target='_blank' rel='noopener noreferrer'>
+                            <MenuItemLabel title={AskGPTLabel} description={AskGPTDescription}/>
+                        </a>
+                    ),
+                },
+                {
+                    key: 'open-in-claude',
+                    icon: <Claude size='small'/>,
+                    label: (
+                        <a href={claudeUrl.toString()} target='_blank' rel='noopener noreferrer'>
+                            <MenuItemLabel title={AskClaudeLabel} description={AskClaudeDescription}/>
+                        </a>
+                    ),
+                },
+            ],
         ]
-    }, [AskClaudeDescription, AskClaudeLabel, AskGPTDescription, AskGPTLabel, CopyFullDescription, CopyFullLabel, CopyIcon, EditLabel, ViewMarkdownDescription, ViewMarkdownLabel, copyState, onCopyClick])
+
+        if (editUrl) {
+            basicItemGroups.push([
+                {
+                    key: 'edit',
+                    icon: <Github size='small'/>,
+                    label: (
+                        <a href={editUrl} target='_blank' rel='noopener noreferrer'>
+                            <MenuItemLabel title={EditLabel}/>
+                        </a>
+                    ),
+                },
+            ])
+        }
+
+        return basicItemGroups.flatMap((group, idx) =>
+            idx === 0
+                ? group
+                : [
+                    { type: 'divider', key: `${idx}-group-divider` },
+                    ...group,
+                ]
+        )
+    }, [
+        AskClaudeDescription,
+        AskClaudeLabel,
+        AskGPTDescription,
+        AskGPTLabel,
+        CopyFullDescription,
+        CopyFullLabel,
+        CopyIcon,
+        EditLabel,
+        LLMPromptMessage,
+        ViewMarkdownDescription,
+        ViewMarkdownLabel,
+        copyState,
+        editUrl,
+        markdownUrl,
+        onCopyClick,
+    ])
 
     return (
         <Dropdown.Button
-            open={true}
             overlayClassName={styles.docActionOverlay}
             placement='bottomRight'
             loading={copyState === 'copying'}
             onClick={onCopyClick}
             className={styles.docActionButton}
             menu={{ items: items }}
+            trigger={TRIGGER}
+            icon={<ChevronDown size='small' className={styles.docActionIcon}/>}
         >
             <Space size={8}>
                 {CopyIcon}
