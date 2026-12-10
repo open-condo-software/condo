@@ -121,6 +121,15 @@ async function canManageStatusField ({ authentication: { item: user }, existingI
         return false
     }
 
+    const integrationId = operation === 'create'
+        ? originalInput?.integration?.connect?.id
+        : existingItem?.integration
+
+    if (user.type === SERVICE) {
+        if (!integrationId) return false
+        return await checkAcquiringIntegrationAccessRights(user.id, [integrationId])
+    }
+
     // Service provider org employee should not be able to finish connecting by itself
     if ('status' in originalInput && originalInput.status === CONTEXT_FINISHED_STATUS) {
         const orgId = operation === 'create' ? get(originalInput, ['organization', 'connect', 'id']) : existingItem['organization']
