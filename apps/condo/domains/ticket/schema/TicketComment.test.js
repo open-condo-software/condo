@@ -937,10 +937,10 @@ describe('TicketComment', () => {
                     address: property.address,
                     addressMeta: property.addressMeta,
                     unitType: 'flat',
-                    unitName: '1',
+                    unitName,
                 })
 
-                const [serviceConsumer] = await registerServiceConsumerByTestClient(residentClient, {
+                await registerServiceConsumerByTestClient(residentClient, {
                     residentId: resident.id,
                     organizationId: organization.id,
                     accountNumber: null,

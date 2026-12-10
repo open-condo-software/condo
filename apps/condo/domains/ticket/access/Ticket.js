@@ -15,6 +15,7 @@ const {
     checkPermissionsInEmployedOrRelatedOrganizations,
     getEmployedOrRelatedOrganizationsByPermissions,
 } = require('@condo/domains/organization/utils/accessSchema')
+const { FLAT_UNIT_TYPE } = require('@condo/domains/property/constants/common')
 const { getUserResidents } = require('@condo/domains/resident/utils/accessSchema')
 const { Resident } = require('@condo/domains/resident/utils/serverSchema')
 const {
@@ -118,18 +119,30 @@ async function canManageTickets (args) {
             if (!property?.organization || property.deletedAt) {
                 return false
             }
-            const residentsCount = await Resident.count(context, {
+            const residentUnit = {
                 user: { id: user.id },
-                property: { id: propertyId },
                 unitName,
+                unitType: originalInput.unitType || FLAT_UNIT_TYPE,
                 deletedAt: null,
+            }
+            const residentsCount = await Resident.count(context, {
+                ...residentUnit,
+                property: { id: propertyId },
             })
             if (residentsCount > 0) {
                 return true
             }
 
+            const residentAddress = property.addressKey
+                ? {
+                    OR: [
+                        { addressKey: property.addressKey },
+                        { AND: [{ addressKey: null }, { address_i: property.address }] },
+                    ],
+                }
+                : { address_i: property.address }
             const consumers = await find('ServiceConsumer', {
-                resident: { user: { id: user.id }, deletedAt: null },
+                resident: { ...residentUnit, ...residentAddress },
                 organization: { id: property.organization },
                 deletedAt: null,
             })

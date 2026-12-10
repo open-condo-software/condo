@@ -238,23 +238,57 @@ describe('Ticket', () => {
             expect(obj.clientEmail).toEqual(email)
         })
 
-        test('resident: can create Ticket if has serviceConsumer for the Organization', async () => {
-            const userClient = await makeClientWithResidentAccessAndProperty()
-            const unitName = faker.random.alphaNumeric(5)
+        describe('resident ticket creation for a service provider', () => {
+            const unitName = '101'
+            let residentClient
+            let resident
+            let serviceProvider
+            let serviceProviderProperty
 
-            const [organization1] = await createTestOrganization(admin, { type: MANAGING_COMPANY_TYPE })
-            const [property1, propertyAttrs] = await createTestProperty(admin, organization1)
-            const [resident] = await createTestResident(admin, userClient.user, property1, {
-                unitName,
+            beforeEach(async () => {
+                residentClient = await makeClientWithResidentUser()
+                const [managingCompany] = await createTestOrganization(admin, { type: MANAGING_COMPANY_TYPE })
+                const [residentProperty, { address, addressMeta }] = await createTestProperty(admin, managingCompany)
+                const [testResident] = await createTestResident(admin, residentClient.user, residentProperty, { unitName })
+                const [testServiceProvider] = await createTestOrganization(admin, { type: SERVICE_PROVIDER_TYPE })
+                const [testServiceProviderProperty] = await createTestProperty(admin, testServiceProvider, { address, addressMeta })
+                resident = testResident
+                serviceProvider = testServiceProvider
+                serviceProviderProperty = testServiceProviderProperty
             })
-            const [organization2] = await createTestOrganization(admin, { type: SERVICE_PROVIDER_TYPE })
-            const [property2] = await createTestProperty(admin, organization2, { address: propertyAttrs.address })
-            await expectToThrowAccessDeniedErrorToObj(async () => {
-                await createTestTicket(userClient, organization2, property2, { unitName })
+
+            test('can create a Ticket for their unit with a ServiceConsumer', async () => {
+                await expectToThrowAccessDeniedErrorToObj(async () => {
+                    await createTestTicket(residentClient, serviceProvider, serviceProviderProperty, { unitName })
+                })
+
+                await createTestServiceConsumer(admin, resident, serviceProvider, { accountNumber: null })
+
+                const [ticket] = await createTestTicket(residentClient, serviceProvider, serviceProviderProperty, { unitName, unitType: undefined })
+                expect(ticket.id).toMatch(UUID_RE)
+                expect(ticket.unitName).toEqual(unitName)
+                expect(ticket.unitType).toEqual(FLAT_UNIT_TYPE)
             })
-            await createTestServiceConsumer(admin, resident, organization2, { accountNumber: null })
-            const [ticket] = await createTestTicket(userClient, organization2, property2, { unitName })
-            expect(ticket.id).toMatch(UUID_RE)
+
+            test.each([
+                ['name', { unitName: '102' }],
+                ['type', { unitType: COMMERCIAL_UNIT_TYPE }],
+            ])('cannot create a Ticket with a different unit %s even with a ServiceConsumer', async (_, unitOverrides) => {
+                await createTestServiceConsumer(admin, resident, serviceProvider, { accountNumber: null })
+
+                await expectToThrowAccessDeniedErrorToObj(async () => {
+                    await createTestTicket(residentClient, serviceProvider, serviceProviderProperty, { unitName, ...unitOverrides })
+                })
+            })
+
+            test('cannot create a Ticket for the same unit number at another address with a ServiceConsumer', async () => {
+                await createTestServiceConsumer(admin, resident, serviceProvider, { accountNumber: null })
+                const [otherProperty] = await createTestProperty(admin, serviceProvider)
+
+                await expectToThrowAccessDeniedErrorToObj(async () => {
+                    await createTestTicket(residentClient, serviceProvider, otherProperty, { unitName })
+                })
+            })
         })
 
         test('user with 2 residents: can create Ticket for each resident', async () => {
