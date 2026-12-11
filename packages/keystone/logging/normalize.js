@@ -1,4 +1,4 @@
-const SENSITIVE_KEY_REGEX = /(password|phone|secret|token|receipt)/i
+const SENSITIVE_KEY_REGEX = /(password|phone|secret|token|receipt|initData|tgAuthData|xmaAuthData|smsCode)/i
 const SENSITIVE_KEYS_OVERRIDE = [
     'groupedReceipts',
 ].map((key) => key.toLowerCase())

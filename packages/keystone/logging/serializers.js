@@ -34,6 +34,21 @@ const SENSITIVE_HEADERS_REGEX = /^(authorization|proxy-authorization)$/i
 const SENSITIVE_RESPONSE_HEADERS_REGEX = /^set-cookie$/i
 const SENSITIVE_COOKIE_NAMES_REGEX = /^keystone\.sid$/i
 
+// Provider requests and callbacks can carry signed launch data or an authorization code.
+function isAuthUrl (value) {
+    if (typeof value !== 'string') return false
+    try {
+        const { pathname } = new URL(value, 'https://localhost')
+        return /^\/(?:auth|oidc|api\/(?:tg\/auth|xma\/auth|auth|messenger))(?:\/|$)/.test(pathname)
+    } catch {
+        return false
+    }
+}
+
+function redactAuthUrl (value) {
+    return isAuthUrl(value) ? value.split(/[?#]/, 1)[0] : value
+}
+
 function redactCookieHeaderValue (cookieValue, sensitiveRegex) {
     if (!cookieValue) return cookieValue
     return cookieValue
@@ -57,6 +72,9 @@ function sanitizeHeaders (headers, {
     if (!headers) return headers
     const sanitizedHeaders = { ...headers }
     for (const headerName of Object.keys(sanitizedHeaders)) {
+        if (['location', 'referer'].includes(headerName.toLowerCase())) {
+            sanitizedHeaders[headerName] = redactAuthUrl(sanitizedHeaders[headerName])
+        }
         if (sensitiveHeadersRegex.test(headerName)) {
             sanitizedHeaders[headerName] = redactedValue
         }
@@ -71,6 +89,10 @@ function sanitizeReq (req) {
     const data = stdSerializers.req(req)
     if (!data || !data.headers) return data
     const headers = sanitizeHeaders(data.headers)
+    if (isAuthUrl(data.url)) {
+        if (headers.cookie) headers.cookie = REDACTED_VALUE
+        return { ...data, url: redactAuthUrl(data.url), query: undefined, headers }
+    }
     return { ...data, headers }
 }
 
@@ -198,7 +220,7 @@ const SERIALIZERS = {
     ip: toString,
 
     /** Resource URL */
-    url: toString,
+    url: value => redactAuthUrl(toString(value)),
 
     /** Resource hostname */
     hostname: toString,

@@ -275,7 +275,7 @@ export class ApolloHelper implements ApolloHelperInterface {
      *     )
      * }
      */
-    generateUseApolloHook (): <PropsType> (pageProps: SSRResult<PropsType>['props']) => UseApolloHookResult<ApolloClient<NormalizedCacheObject>> {
+    generateUseApolloHook (persist = true): <PropsType> (pageProps: SSRResult<PropsType>['props']) => UseApolloHookResult<ApolloClient<NormalizedCacheObject>> {
         const initApollo = this.initializeApollo
         const initCacheConfig = this._getCacheConfig
 
@@ -313,6 +313,10 @@ export class ApolloHelper implements ApolloHelperInterface {
 
             useEffectOnce(() => {
                 async function initPersistor () {
+                    if (!persist) {
+                        setCachePersistor(createPersistor(client.cache, false))
+                        return
+                    }
                     // Create separate cache, in which localStorage data will be stored
                     const cache = createApolloCache(initCacheConfig(false))
                     const loaderPersistor = createPersistor(cache)
