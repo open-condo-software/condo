@@ -49,11 +49,6 @@
       "types": "./dist/wrappers.d.ts",
       "require": "./dist/wrappers.js",
       "import": "./dist/wrappers.mjs"
-    },
-    "./components/*": {
-      "types": "./dist/components/*.d.ts",
-      "require": "./dist/components/*.js",
-      "import": "./dist/components/*.mjs"
     }
   },
   "publishConfig": {

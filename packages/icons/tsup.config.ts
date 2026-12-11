@@ -4,7 +4,6 @@ export default defineConfig({
     entry: [
         'src/index.ts',
         'src/wrappers.tsx',
-        'src/components/*.tsx',
     ],
     outDir: './dist/',
     clean: true,
