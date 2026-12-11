@@ -169,7 +169,7 @@ export const DocActionButton: React.FC<DocActionButtonProps> = ({ editUrl }) => 
                     icon: <Markdown size='small'/>,
                     label: (
                         <a href={markdownUrl} target='_blank' rel='noopener noreferrer'>
-                            <MenuItemLabel title={ViewMarkdownLabel} description={ViewMarkdownDescription}/>,
+                            <MenuItemLabel title={ViewMarkdownLabel} description={ViewMarkdownDescription}/>
                         </a>
                     ),
                 },

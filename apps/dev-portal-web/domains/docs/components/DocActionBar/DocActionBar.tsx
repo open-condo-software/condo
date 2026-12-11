@@ -1,9 +1,11 @@
 import { Dropdown } from 'antd'
 import Link from 'next/link'
+import { useRouter } from 'next/router'
 import React, { useMemo } from 'react'
 
 import { Typography } from '@open-condo/ui'
 
+import { DEFAULT_LOCALE } from '@/domains/common/constants/locales'
 import { DocActionButton } from '@/domains/docs/components/DocActionBar/DocActionButton'
 import { useSectionSelector } from '@/domains/docs/hooks/useSectionSelector'
 
@@ -20,6 +22,7 @@ type DocActionBarProps = {
 }
 
 export const DocActionBar: React.FC<DocActionBarProps> = ({ navTree, currentRoute, editUrl }) => {
+    const { locale = DEFAULT_LOCALE } = useRouter()
     const sections = useSectionSelector(navTree, currentRoute)
     const activeSection = useMemo(() => sections.find(s => s.active), [sections])
 
@@ -54,7 +57,7 @@ export const DocActionBar: React.FC<DocActionBarProps> = ({ navTree, currentRout
                     </Typography.Link>
                 </Dropdown>
             )}
-            <DocActionButton key={currentRoute} editUrl={editUrl}/>
+            <DocActionButton key={`${locale}:${currentRoute}`} editUrl={editUrl}/>
         </div>
     )
 }
