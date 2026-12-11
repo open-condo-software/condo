@@ -16,7 +16,23 @@
   display: flex;
   flex-direction: column;
   height: 100vh;
+  overflow: hidden;
   background: var(--condo-global-color-gray-1);
+  visibility: hidden;
+  transition:
+    width 0.3s ease-in-out,
+    visibility 0s linear 0.3s;
+}
+
+.ai-drawer.open {
+  visibility: visible;
+  transition:
+    width 0.3s ease-in-out,
+    visibility 0s;
+}
+
+.ai-drawer.resizing {
+  transition: none;
 }
 
 .header {
