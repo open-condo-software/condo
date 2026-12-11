@@ -20,7 +20,7 @@ import type { MenuProps } from 'antd'
 const { publicRuntimeConfig: { serviceUrl } } = getConfig()
 
 const COPIED_TEXT_STATE_TIMEOUT_MS = 2_000
-const TRIGGER = ['click'] as const
+const TRIGGER = ['click'] as Array<'click'>
 
 type CopyState = 'idle' | 'copying' | 'copied'
 
@@ -37,7 +37,7 @@ type MenuActionProps = {
     description?: string
 }
 type DocActionButtonProps = {
-    editUrl?: string
+    editUrl: string | null
 }
 
 
@@ -237,20 +237,22 @@ export const DocActionButton: React.FC<DocActionButtonProps> = ({ editUrl }) => 
     ])
 
     return (
-        <Dropdown.Button
-            overlayClassName={styles.docActionOverlay}
-            placement='bottomRight'
-            loading={copyState === 'copying'}
-            onClick={onCopyClick}
-            className={styles.docActionButton}
-            menu={{ items: items }}
-            trigger={TRIGGER}
-            icon={<ChevronDown size='small' className={styles.docActionIcon}/>}
-        >
-            <Space size={8}>
-                {CopyIcon}
-                {ButtonText}
-            </Space>
-        </Dropdown.Button>
+        <div className={styles.docActionButtonContainer}>
+            <Dropdown.Button
+                overlayClassName={styles.docActionOverlay}
+                placement='bottomRight'
+                loading={copyState === 'copying'}
+                onClick={onCopyClick}
+                className={styles.docActionButton}
+                menu={{ items: items }}
+                trigger={TRIGGER}
+                icon={<ChevronDown size='small' className={styles.docActionIcon}/>}
+            >
+                <Space size={8}>
+                    {CopyIcon}
+                    {ButtonText}
+                </Space>
+            </Dropdown.Button>
+        </div>
     )
 }

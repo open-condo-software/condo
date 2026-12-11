@@ -9,7 +9,7 @@ import { MDXRemote } from 'next-mdx-remote'
 import React, { useMemo } from 'react'
 import { useIntl } from 'react-intl'
 
-import { ChevronLeft, ChevronRight, Edit } from '@open-condo/icons'
+import { ChevronLeft, ChevronRight } from '@open-condo/icons'
 import { Typography, Card, Space } from '@open-condo/ui'
 
 import { BaseLayout } from '@/domains/common/components/BaseLayout'
@@ -18,15 +18,18 @@ import { DOCS_REPO, DOCS_ROOT_PATH, DOCS_REPO_DOCS_ROOT, DOCS_EDIT_BRANCH } from
 import { DEFAULT_LOCALE } from '@/domains/common/constants/locales'
 import { initializeApollo, prepareSSRContext, extractApolloState } from '@/domains/common/utils/apollo'
 import { ArticleMeta } from '@/domains/docs/components/ArticleMeta'
+import { DocActionBar } from '@/domains/docs/components/DocActionBar'
 import { MDXMapping } from '@/domains/docs/components/mdx'
 import { useMenuItems } from '@/domains/docs/hooks/useMenuItems'
-import { extractMdx, serializeMdx } from '@/domains/docs/utils/mdx'
 import {
-    getNavTree,
     getFlatArticles,
     getNextArticle,
     getPrevArticle,
-    extractLocalizedTitleParts, 
+    extractLocalizedTitleParts,
+} from '@/domains/docs/utils/articles'
+import { extractMdx, serializeMdx } from '@/domains/docs/utils/mdx'
+import {
+    getNavTree,
 } from '@/domains/docs/utils/routing'
 import { prefetchAuth } from '@/domains/user/utils/auth'
 
@@ -42,11 +45,13 @@ import type { MDXRemoteSerializeResult } from 'next-mdx-remote'
 const DOCS_ROOT_ENDPOINT = '/docs'
 const CARD_PADDING = '16px 16px 16px 0'
 const TITLE_GUTTER: RowProps['gutter'] = [40, 40]
+const ACTIONS_GUTTER: RowProps['gutter'] = [24, 24]
 const FOOTER_GUTTER: RowProps['gutter'] = [40, 60]
 
 type DocPageProps = {
     navigation: Array<NavItem>
     articleTitle: string
+    articleRoute: string
     localizedPageTitleParts: Array<string>
     serializedContent: MDXRemoteSerializeResult
     headings: Array<Heading>
@@ -58,6 +63,7 @@ type DocPageProps = {
 const DocPage: React.FC<DocPageProps> = ({
     navigation,
     articleTitle,
+    articleRoute,
     localizedPageTitleParts,
     nextPage,
     prevPage,
@@ -67,7 +73,6 @@ const DocPage: React.FC<DocPageProps> = ({
 }) => {
     const intl = useIntl()
     const MenuTitle = intl.formatMessage({ id: 'pages.docs.path.menu.title' })
-    const EditPageMessage = intl.formatMessage({ id: 'pages.docs.path.actions.editArticle' })
     const NextPageMessage = intl.formatMessage({ id: 'pages.docs.path.actions.nextArticle' }, {
         title: nextPage ? nextPage.label : '',
     })
@@ -127,23 +132,20 @@ const DocPage: React.FC<DocPageProps> = ({
                     <Col span={24}>
                         <Row gutter={TITLE_GUTTER} id='article'>
                             <Col span={24}>
-                                <Typography.Title id='article-title'>{articleTitle}</Typography.Title>
+                                <Row gutter={ACTIONS_GUTTER}>
+                                    <Col span={24}>
+                                        <DocActionBar navTree={navigation} currentRoute={articleRoute} editUrl={editUrl}/>
+                                    </Col>
+                                    <Col span={24}>
+                                        <Typography.Title id='article-title'>{articleTitle}</Typography.Title>
+                                    </Col>
+                                </Row>
                             </Col>
                             <Col span={24}>
                                 <article className='condo-markdown' id='article-content'>
                                     <MDXRemote {...serializedContent} components={MDXMapping} lazy/>
                                 </article>
                             </Col>
-                            {editUrl && (
-                                <Col span={24}>
-                                    <Typography.Link size='large' target='_blank' href={editUrl}>
-                                        <Space direction='horizontal' size={8}>
-                                            <Edit size='medium'/>
-                                            {EditPageMessage}
-                                        </Space>
-                                    </Typography.Link>
-                                </Col>
-                            )}
                         </Row>
                     </Col>
                     <Col span={24}>
@@ -226,6 +228,7 @@ export const getServerSideProps: GetServerSideProps<DocPageProps> = async ({ loc
             prevPage,
             nextPage,
             editUrl,
+            articleRoute: currentPage.route,
             articleTitle: currentPage.label,
             localizedPageTitleParts,
         },

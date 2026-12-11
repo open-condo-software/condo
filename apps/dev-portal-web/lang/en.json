@@ -146,7 +146,6 @@
   "components.miniapp.recentAppsPopover.recentApps.title": "Recently created",
 
   "pages.docs.path.menu.title": "Navigation",
-  "pages.docs.path.actions.editArticle": "Edit this page on Github",
   "pages.docs.path.actions.nextArticle": "Next: {title}",
   "pages.docs.path.actions.prevArticle": "Back: {title}",
 
