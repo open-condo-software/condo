@@ -1,0 +1,28 @@
+.doc-action-button-container {
+  z-index: 0;
+}
+
+.doc-action-button :global(button) {
+  color: var(--condo-global-color-gray-7);
+}
+
+.doc-action-overlay :global(.ant-dropdown-menu-item) {
+  align-items: start !important;
+}
+
+.doc-action-overlay :global(.ant-dropdown-menu-item-disabled) .menu-action-label {
+  opacity: 0.5;
+}
+
+.doc-action-overlay :global(.ant-dropdown-menu-item-icon) {
+  margin-top: 4px;
+}
+
+.doc-action-icon {
+  transform: translateY(2px) rotate(0);
+  transition: transform 0.2s ease-in-out;
+}
+
+:global(.ant-dropdown-open) .doc-action-icon {
+  transform: translateY(2px) rotate(180deg);
+}

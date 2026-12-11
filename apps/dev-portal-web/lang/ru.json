@@ -103,6 +103,17 @@
   "components.common.createAppContext.createAppForm.actions.back": "Назад",
   "components.common.createAppContext.createAppForm.actions.create": "Создать",
 
+  "components.docs.docActionButton.actions.copyMD.short.label": "Копировать",
+  "components.docs.docActionButton.actions.copyMD.full.label": "Скопировать статью",
+  "components.docs.docActionButton.actions.copyMD.full.description": "В формате Markdown для работы с LLM",
+  "components.docs.docActionButton.actions.copied.label": "Скопировано",
+  "components.docs.docActionButton.actions.viewMD.label": "Посмотреть Markdown",
+  "components.docs.docActionButton.actions.viewMD.description": "Открыть текстовую версию данной статьи",
+  "components.docs.docActionButton.actions.openIn.label": "Открыть в {serviceName}",
+  "components.docs.docActionButton.actions.openIn.description": "Спросить у {serviceName} про эту статью",
+  "components.docs.docActionButton.actions.openIn.prompt": "Прочитай статью {url} и ответь на вопросы по её содержанию",
+  "components.docs.docActionButton.actions.edit.label": "Редактировать статью на Github",
+
   "components.docs.widgets.amountDistributionCalculator.paymentSettings.title": "Параметры платежа",
   "components.docs.widgets.amountDistributionCalculator.paymentSettings.amount.title": "Сумма платежа",
   "components.docs.widgets.amountDistributionCalculator.paymentSettings.fee.title": "Комиссия с платежа",
@@ -135,7 +146,6 @@
   "components.miniapp.recentAppsPopover.recentApps.title": "Недавно созданные",
 
   "pages.docs.path.menu.title": "Навигация",
-  "pages.docs.path.actions.editArticle": "Редактировать эту страницу на Github",
   "pages.docs.path.actions.nextArticle": "Далее: {title}",
   "pages.docs.path.actions.prevArticle": "Назад: {title}",
 

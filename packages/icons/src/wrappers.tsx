@@ -15,7 +15,7 @@ export type IconProps = {
     onClick?: MouseEventHandler<HTMLSpanElement>
 }
 
-type IconWrapperProps = Omit<IconProps, 'svgProps'> & {
+export type IconWrapperProps = Omit<IconProps, 'svgProps'> & {
     icon: React.ReactNode
 }
 

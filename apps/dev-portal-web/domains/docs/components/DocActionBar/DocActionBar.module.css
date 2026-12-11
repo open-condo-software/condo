@@ -1,0 +1,15 @@
+.doc-action-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: 20px;
+}
+
+.doc-action-bar > :only-child {
+  margin-left: auto;
+}
+
+.emoji-link-emoji-span {
+  display: inline-block;
+  padding-right: 6px;
+}

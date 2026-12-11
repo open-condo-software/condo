@@ -3,13 +3,28 @@
     "title": "Документация",
     "hidden": true
   },
-  "ui": "Condo UI",
-  "bridge": "Condo Bridge",
-  "api": "Condo API",
-  "accruals-hub": "Хаб начислений",
-  "agent-payments": "Платежный шлюз",
+  "ui": {
+    "title": "Condo UI",
+    "emoji": "\uD83C\uDFA8"
+  },
+  "bridge": {
+    "title": "Condo Bridge",
+    "emoji": "\uD83C\uDFD7\uFE0F"
+  },
+  "api": {
+    "title": "Condo API",
+    "emoji": "\uD83D\uDD0C"
+  },
+  "accruals-hub": {
+    "title": "Хаб начислений",
+    "emoji": "\uD83E\uDDFE"
+  },
+  "agent-payments": {
+    "title": "Платежный шлюз",
+    "emoji": "\uD83C\uDFDB\uFE0F"
+  },
   "g-doc-link": {
     "title": "Старая документация",
-    "href": "https://docs.google.com/document/d/1zAvzY6B2_aWN1jXqZLhlXbZmTIS72YKZ/edit?usp=sharing"
+    "href": "https://docs.google.com/document/d/1zAvzY6B2_aWN1jXqZLhlXbZmTIS72YKZ/edit?usp=sharing&ouid=107726212052466005849&rtpof=true&sd=true"
   }
 }

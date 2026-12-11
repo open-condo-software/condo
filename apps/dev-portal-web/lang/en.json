@@ -103,6 +103,17 @@
   "components.common.createAppContext.createAppForm.actions.back": "Back",
   "components.common.createAppContext.createAppForm.actions.create": "Create",
 
+  "components.docs.docActionButton.actions.copyMD.short.label": "Copy",
+  "components.docs.docActionButton.actions.copyMD.full.label": "Copy article",
+  "components.docs.docActionButton.actions.copyMD.full.description": "As Markdown for LLMs",
+  "components.docs.docActionButton.actions.copied.label": "Copied",
+  "components.docs.docActionButton.actions.viewMD.label": "View as Markdown",
+  "components.docs.docActionButton.actions.viewMD.description": "View this page as plain text",
+  "components.docs.docActionButton.actions.openIn.label": "Open in {serviceName}",
+  "components.docs.docActionButton.actions.openIn.description": "Ask {serviceName} about this page",
+  "components.docs.docActionButton.actions.openIn.prompt": "Read {url} and answer questions about the content",
+  "components.docs.docActionButton.actions.edit.label": "Edit article on Github",
+
   "components.docs.widgets.amountDistributionCalculator.paymentSettings.title": "Payment settings",
   "components.docs.widgets.amountDistributionCalculator.paymentSettings.amount.title": "Payment amount",
   "components.docs.widgets.amountDistributionCalculator.paymentSettings.fee.title": "Payment fee",
@@ -135,7 +146,6 @@
   "components.miniapp.recentAppsPopover.recentApps.title": "Recently created",
 
   "pages.docs.path.menu.title": "Navigation",
-  "pages.docs.path.actions.editArticle": "Edit this page on Github",
   "pages.docs.path.actions.nextArticle": "Next: {title}",
   "pages.docs.path.actions.prevArticle": "Back: {title}",
 

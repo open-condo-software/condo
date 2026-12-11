@@ -7,9 +7,24 @@
     "title": "Markdown guide",
     "hidden": true
   },
-  "ui": "Condo UI",
-  "bridge": "Condo Bridge",
-  "api": "Condo API",
-  "accruals-hub": "Accruals hub",
-  "agent-payments": "Payments gateway"
+  "ui": {
+    "title": "Condo UI",
+    "emoji": "\uD83C\uDFA8"
+  },
+  "bridge": {
+    "title": "Condo Bridge",
+    "emoji": "\uD83C\uDFD7\uFE0F"
+  },
+  "api": {
+    "title": "Condo API",
+    "emoji": "\uD83D\uDD0C"
+  },
+  "accruals-hub": {
+    "title": "Accruals hub",
+    "emoji": "\uD83E\uDDFE"
+  },
+  "agent-payments": {
+    "title": "Payments gateway",
+    "emoji": "\uD83C\uDFDB\uFE0F"
+  }
 }

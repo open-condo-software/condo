@@ -17,8 +17,8 @@ const DEFAULT_FALLBACK_ICON: IconName = 'Download'
 
 const loadIcon = async (iconName: IconName) => {
     try {
-        const mod = await import(`@open-condo/icons/src/components/${iconName}`)
-        return (mod as Record<string, ComponentType<IconProps>>)[iconName] ?? null
+        const mod = await import('@open-condo/icons')
+        return (mod as Record<IconName, ComponentType<IconProps>>)[iconName] ?? null
     } catch (error) {
         return null
     }
