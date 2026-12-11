@@ -16,10 +16,15 @@ export type { CachePersistor } from 'apollo3-cache-persist'
  * await loaderPersistor.restore() // cache will be filled with localStorage data
  * await loaderPersistor.persist() // localStorage will be filled with cache data
  */
-export function createPersistor (cache: ApolloCache<NormalizedCacheObject>): CachePersistor<NormalizedCacheObject> {
+export function createPersistor (cache: ApolloCache<NormalizedCacheObject>, persist = true): CachePersistor<NormalizedCacheObject> {
     return new CachePersistor({
         cache,
-        storage: new LocalStorageWrapper(window.localStorage),
+        storage: persist ? new LocalStorageWrapper(window.localStorage) : {
+            getItem: () => null,
+            setItem: () => undefined,
+            removeItem: () => undefined,
+        },
+        ...(persist ? {} : { trigger: false }),
         debug: isDebug(),
         key: APOLLO_PERSISTED_CACHE_KEY,
     })

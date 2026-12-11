@@ -24,6 +24,18 @@ describe('serializers', () => {
         expect(result.headers.cookie).toContain('other=ok')
     })
 
+    it('omits credentials carried by authorization URLs and transient cookies', () => {
+        const url = '/api/xma/auth?xmaAuthData=private'
+        const record = SERIALIZERS.req({
+            method: 'GET', url, query: { xmaAuthData: 'private' },
+            headers: { referer: 'https://condo.example/oidc/auth?state=private', cookie: '_interaction=private' },
+        })
+        expect(JSON.stringify(record)).not.toContain('private')
+        expect(record.url).toEqual('/api/xma/auth')
+        expect(SERIALIZERS.url(url)).toEqual('/api/xma/auth')
+        expect(SERIALIZERS.data({ initData: 'private', smsCode: 'private' })).not.toContain('private')
+    })
+
     it('redacts set-cookie in response logs', () => {
         const headers = {
             'set-cookie': ['keystone.sid=abc123; Path=/; HttpOnly'],
