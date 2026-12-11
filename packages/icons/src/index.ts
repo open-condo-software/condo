@@ -1,6 +1,5 @@
 /** This file is auto-generated. Do not edit it directly **/
 export type { IconProps } from './wrappers'
-export { IconWrapper } from './wrappers'
 export { AlertCircle } from './components/AlertCircle'
 export { ArrowDownUp } from './components/ArrowDownUp'
 export { ArrowLeft } from './components/ArrowLeft'

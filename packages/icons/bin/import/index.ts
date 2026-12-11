@@ -30,7 +30,6 @@ const ICONS_PATH = path.join(__dirname, '../..', 'src/components')
 const ENTRY_PATH = path.join(__dirname, '../..', 'src/index.ts')
 const CODEGEN_COMMENT = '/** This file is auto-generated. Do not edit it directly **/'
 const TYPE_EXPORT = 'export type { IconProps } from \'./wrappers\''
-const WRAPPER_EXPORT = 'export { IconWrapper } from \'./wrappers\''
 
 console.log(chalk.magentaBright('-> Fetching metadata from Figma...'))
 getSVGData({
@@ -64,7 +63,7 @@ getSVGData({
     const names = [...new Set(data.map(svg => svg.name))]
     names.sort() // NOSONAR
     const exports = names.map(name => `export { ${name} } from './components/${name}'`).join('\n')
-    const indexContent = [CODEGEN_COMMENT, TYPE_EXPORT, WRAPPER_EXPORT, exports].join('\n')
+    const indexContent = [CODEGEN_COMMENT, TYPE_EXPORT, exports].join('\n')
     fs.outputFileSync(
         ENTRY_PATH,
         indexContent,

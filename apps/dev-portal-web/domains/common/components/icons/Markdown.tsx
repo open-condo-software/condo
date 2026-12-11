@@ -1,7 +1,7 @@
 import React from 'react'
 
-import { IconWrapper } from '@open-condo/icons'
 import type { IconProps } from '@open-condo/icons'
+import { IconWrapper } from '@open-condo/icons/wrappers'
 
 export const Markdown: React.FC<IconProps> = ({ svgProps, ...restProps }) => {
     return (

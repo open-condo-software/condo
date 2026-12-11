@@ -29,6 +29,28 @@
   ],
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
+  "typesVersions": {
+    "*": {
+      ".": [
+        "dist/index.d.ts"
+      ],
+      "wrappers": [
+        "dist/wrappers.d.ts"
+      ]
+    }
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "require": "./dist/index.js",
+      "import": "./dist/index.js"
+    },
+    "./wrappers": {
+      "types": "./dist/wrappers.d.ts",
+      "require": "./dist/wrappers.js",
+      "import": "./dist/wrappers.js"
+    }
+  },
   "publishConfig": {
     "access": "public"
   },

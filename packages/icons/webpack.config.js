@@ -4,6 +4,7 @@ module.exports = {
     mode: 'production',
     entry: {
         'index': './src/index.ts',
+        'wrappers': './src/wrappers.tsx',
     },
     output: {
         filename: '[name].js',
