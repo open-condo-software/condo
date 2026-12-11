@@ -20,7 +20,6 @@ type DocActionBarProps = {
 }
 
 export const DocActionBar: React.FC<DocActionBarProps> = ({ navTree, currentRoute, editUrl }) => {
-
     const sections = useSectionSelector(navTree, currentRoute)
     const activeSection = useMemo(() => sections.find(s => s.active), [sections])
 
@@ -29,7 +28,10 @@ export const DocActionBar: React.FC<DocActionBarProps> = ({ navTree, currentRout
         title: section.label,
         label: (
             <Link href={section.href}>
-                <Typography.Text size='small'>{section.label}</Typography.Text>
+                <Typography.Text size='small'>
+                    <span className={styles.emojiLinkEmojiSpan}>{section.emoji}</span>
+                    <span>{section.title}</span>
+                </Typography.Text>
             </Link>
         ),
     })), [sections])
@@ -47,7 +49,8 @@ export const DocActionBar: React.FC<DocActionBarProps> = ({ navTree, currentRout
             {activeSection && (
                 <Dropdown menu={menu} placement='bottomLeft'>
                     <Typography.Link ellipsis={true} component={Link} href={activeSection.href}>
-                        {activeSection.label}
+                        <span className={styles.emojiLinkEmojiSpan}>{activeSection.emoji}</span>
+                        <span>{activeSection.title}</span>
                     </Typography.Link>
                 </Dropdown>
             )}

@@ -8,3 +8,8 @@
 .doc-action-bar > :only-child {
   margin-left: auto;
 }
+
+.emoji-link-emoji-span {
+  display: inline-block;
+  padding-right: 6px;
+}

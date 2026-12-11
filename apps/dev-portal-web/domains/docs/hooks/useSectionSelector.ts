@@ -9,6 +9,8 @@ const DEFAULT_EMOJI = '\uD83D\uDC68\u200D\uD83D\uDCBB'
 
 type SectionInfo = {
     label: string
+    title: string
+    emoji: string
     active: boolean
     route: string
     href: string
@@ -33,7 +35,7 @@ export function useSectionSelector (navTree: Array<NavItem>, currentRoute: strin
                 const sectionArticles = Array.from(getFlatArticles([item]))
                 const active = sectionArticles.some((article) => article.route === currentRoute)
 
-                return { label, route, active, href: _routeToHref(route) }
+                return { label, title, emoji, route, active, href: _routeToHref(route) }
             })
         const hasDefaultSection = navTree.some((item) => !item.children?.length)
         if (!hasDefaultSection) {
@@ -42,6 +44,8 @@ export function useSectionSelector (navTree: Array<NavItem>, currentRoute: strin
 
         const defaultSection: SectionInfo = {
             label: `${DEFAULT_EMOJI} ${DefaultSectionText}`,
+            title: DefaultSectionText,
+            emoji: DEFAULT_EMOJI,
             active: sectionsWithArticles.every(section => !section.active),
             route: '',
             href: _routeToHref(''),
