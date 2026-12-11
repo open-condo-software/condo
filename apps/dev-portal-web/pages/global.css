@@ -61,7 +61,7 @@ body {
 .main-content {
   width: 100%;
   max-width: 900px;
-  margin: auto;
+  margin: 0 auto;
 }
 
 .main-content .condo-markdown table {
