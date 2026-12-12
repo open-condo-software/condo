@@ -314,14 +314,14 @@ describe('SberCloudFileAdapter', () => {
     })
 
     describe('publicUrl', () => {
-        it('should return direct URL when shouldResolveDirectUrl is true', () => {
+        it('should return direct URL when shouldResolveDirectUrl is true', async () => {
             const publicConfig = { ...config, isPublic: true }
             const adapter = new SberCloudFileAdapter(publicConfig)
             const mockUrl = 'https://obs.test.com/signed-url'
 
             adapter.acl.generateUrl = jest.fn().mockReturnValue(mockUrl)
 
-            const result = adapter.publicUrl({
+            const result = await adapter.publicUrl({
                 id: faker.datatype.uuid(),
                 filename: 'test.pdf',
                 originalFilename: 'document.pdf',
@@ -335,11 +335,11 @@ describe('SberCloudFileAdapter', () => {
             })
         })
 
-        it('should return indirect URL with original_filename when originalFilename is provided', () => {
+        it('should return indirect URL with original_filename when originalFilename is provided', async () => {
             const adapter = new SberCloudFileAdapter(config)
             const fileId = faker.datatype.uuid()
 
-            const result = adapter.publicUrl({
+            const result = await adapter.publicUrl({
                 id: fileId,
                 filename: 'test.pdf',
                 originalFilename: 'my document.pdf',
@@ -352,11 +352,11 @@ describe('SberCloudFileAdapter', () => {
             expect(result).toBe(`https://example.com/api/files/test-folder/test.pdf?${encodedOriginalFilename}`)
         })
 
-        it('should return indirect URL without original_filename when originalFilename is null', () => {
+        it('should return indirect URL without original_filename when originalFilename is null', async () => {
             const adapter = new SberCloudFileAdapter(config)
             const fileId = faker.datatype.uuid()
 
-            const result = adapter.publicUrl({
+            const result = await adapter.publicUrl({
                 id: fileId,
                 filename: 'test.pdf',
                 originalFilename: null,
@@ -366,11 +366,11 @@ describe('SberCloudFileAdapter', () => {
             expect(result).toBe('https://example.com/api/files/test-folder/test.pdf')
         })
 
-        it('should return indirect URL without original_filename when originalFilename is undefined', () => {
+        it('should return indirect URL without original_filename when originalFilename is undefined', async () => {
             const adapter = new SberCloudFileAdapter(config)
             const fileId = faker.datatype.uuid()
 
-            const result = adapter.publicUrl({
+            const result = await adapter.publicUrl({
                 id: fileId,
                 filename: 'test.pdf',
             })
@@ -379,11 +379,11 @@ describe('SberCloudFileAdapter', () => {
             expect(result).toBe('https://example.com/api/files/test-folder/test.pdf')
         })
 
-        it('should handle special characters in originalFilename', () => {
+        it('should handle special characters in originalFilename', async () => {
             const adapter = new SberCloudFileAdapter(config)
             const fileId = faker.datatype.uuid()
 
-            const result = adapter.publicUrl({
+            const result = await adapter.publicUrl({
                 id: fileId,
                 filename: 'test.pdf',
                 originalFilename: 'файл с пробелами & символами.pdf',
@@ -396,14 +396,14 @@ describe('SberCloudFileAdapter', () => {
             expect(result).toBe(`https://example.com/api/files/test-folder/test.pdf?${encodedOriginalFilename}`)
         })
 
-        it('should add sign parameter for app files', () => {
+        it('should add sign parameter for app files', async () => {
             const adapter = new SberCloudFileAdapter(config)
             const fileId = faker.datatype.uuid()
             const mockSign = 'mock-jwt-token'
 
             jwt.sign = jest.fn().mockReturnValue(mockSign)
 
-            const result = adapter.publicUrl({
+            const result = await adapter.publicUrl({
                 id: fileId,
                 filename: 'test.pdf',
                 originalFilename: 'document.pdf',
@@ -424,17 +424,15 @@ describe('SberCloudFileAdapter', () => {
             )
         })
 
-        it('should throw error if FILE_SECRET is not configured for app files', () => {
+        it('should throw error if FILE_SECRET is not configured for app files', async () => {
             const adapter = new SberCloudFileAdapter(config)
             conf.FILE_SECRET = undefined
 
-            expect(() => {
-                adapter.publicUrl({
-                    id: faker.datatype.uuid(),
-                    filename: 'test.pdf',
-                    meta: { fileClientId: 'test-app-id' },
-                })
-            }).toThrow('FILE_SECRET is not configured')
+            await expect(adapter.publicUrl({
+                id: faker.datatype.uuid(),
+                filename: 'test.pdf',
+                meta: { fileClientId: 'test-app-id' },
+            })).rejects.toThrow('FILE_SECRET is not configured')
         })
     })
 

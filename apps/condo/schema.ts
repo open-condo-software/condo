@@ -32634,6 +32634,427 @@ export type FileSender = {
   fingerprint: Scalars['String']['output'];
 };
 
+/**  File upload clients used by the v2 /api/files protocol. When FILE_UPLOAD_CLIENTS_SOURCE=database, enabled rows override FILE_UPLOAD_CONFIG.clients by clientId.  */
+export type FileUploadClient = {
+  __typename?: 'FileUploadClient';
+  /**
+   * This virtual field will be resolved in one of the following ways (in this order):
+   *  1. Execution of 'labelResolver' set on the FileUploadClient List config, or
+   *  2. As an alias to the field set on 'labelField' in the FileUploadClient List config, or
+   *  3. As an alias to a 'name' field on the FileUploadClient List (if one exists), or
+   *  4. As an alias to the 'id' field on the FileUploadClient List.
+   */
+  _label_?: Maybe<Scalars['String']['output']>;
+  /**  Public file client id used as meta.fileClientId and as the storage folder name  */
+  clientId?: Maybe<Scalars['String']['output']>;
+  createdAt?: Maybe<Scalars['String']['output']>;
+  /**  Identifies a user, which has created this record. It is a technical connection, that can represent real users, as well as automated systems (bots, scripts). This field should not participate in business logic.  */
+  createdBy?: Maybe<User>;
+  deletedAt?: Maybe<Scalars['String']['output']>;
+  /**  Data structure Version  */
+  dv?: Maybe<Scalars['Int']['output']>;
+  id: Scalars['ID']['output'];
+  /**  When false, this row is ignored and the env FILE_UPLOAD_CONFIG client for the same id stays in effect  */
+  isEnabled?: Maybe<Scalars['Boolean']['output']>;
+  /**  Optional human-readable name for the file client  */
+  name?: Maybe<Scalars['String']['output']>;
+  newId?: Maybe<Scalars['String']['output']>;
+  /**  HS256 signing secret used to sign and verify upload, attach, and download JWTs. Stored as text so it can be read back for signing.  */
+  secret?: Maybe<Scalars['String']['output']>;
+  /**  Client-side device identification used for the anti-fraud detection. Example `{ "dv":1, "fingerprint":"VaxSw2aXZa"}`. Where the `fingerprint` should be the same for the same devices and it's not linked to the user ID. It's the device ID like browser / mobile application / remote system  */
+  sender?: Maybe<SenderField>;
+  updatedAt?: Maybe<Scalars['String']['output']>;
+  /**  Identifies a user, which has updated this record. It is a technical connection, that can represent real users, as well as automated systems (bots, scripts). This field should not participate in business logic.  */
+  updatedBy?: Maybe<User>;
+  v?: Maybe<Scalars['Int']['output']>;
+};
+
+export type FileUploadClientCreateInput = {
+  clientId?: InputMaybe<Scalars['String']['input']>;
+  createdAt?: InputMaybe<Scalars['String']['input']>;
+  createdBy?: InputMaybe<UserRelateToOneInput>;
+  deletedAt?: InputMaybe<Scalars['String']['input']>;
+  dv?: InputMaybe<Scalars['Int']['input']>;
+  isEnabled?: InputMaybe<Scalars['Boolean']['input']>;
+  name?: InputMaybe<Scalars['String']['input']>;
+  newId?: InputMaybe<Scalars['String']['input']>;
+  secret?: InputMaybe<Scalars['String']['input']>;
+  sender?: InputMaybe<SenderFieldInput>;
+  updatedAt?: InputMaybe<Scalars['String']['input']>;
+  updatedBy?: InputMaybe<UserRelateToOneInput>;
+  v?: InputMaybe<Scalars['Int']['input']>;
+};
+
+/**  A keystone list  */
+export type FileUploadClientHistoryRecord = {
+  __typename?: 'FileUploadClientHistoryRecord';
+  /**
+   * This virtual field will be resolved in one of the following ways (in this order):
+   *  1. Execution of 'labelResolver' set on the FileUploadClientHistoryRecord List config, or
+   *  2. As an alias to the field set on 'labelField' in the FileUploadClientHistoryRecord List config, or
+   *  3. As an alias to a 'name' field on the FileUploadClientHistoryRecord List (if one exists), or
+   *  4. As an alias to the 'id' field on the FileUploadClientHistoryRecord List.
+   */
+  _label_?: Maybe<Scalars['String']['output']>;
+  clientId?: Maybe<Scalars['String']['output']>;
+  createdAt?: Maybe<Scalars['String']['output']>;
+  createdBy?: Maybe<Scalars['String']['output']>;
+  deletedAt?: Maybe<Scalars['String']['output']>;
+  dv?: Maybe<Scalars['Int']['output']>;
+  history_action?: Maybe<FileUploadClientHistoryRecordHistoryActionType>;
+  history_date?: Maybe<Scalars['String']['output']>;
+  history_id?: Maybe<Scalars['String']['output']>;
+  id: Scalars['ID']['output'];
+  isEnabled?: Maybe<Scalars['Boolean']['output']>;
+  name?: Maybe<Scalars['String']['output']>;
+  newId?: Maybe<Scalars['JSON']['output']>;
+  secret?: Maybe<Scalars['String']['output']>;
+  sender?: Maybe<Scalars['JSON']['output']>;
+  updatedAt?: Maybe<Scalars['String']['output']>;
+  updatedBy?: Maybe<Scalars['String']['output']>;
+  v?: Maybe<Scalars['Int']['output']>;
+};
+
+export type FileUploadClientHistoryRecordCreateInput = {
+  clientId?: InputMaybe<Scalars['String']['input']>;
+  createdAt?: InputMaybe<Scalars['String']['input']>;
+  createdBy?: InputMaybe<Scalars['String']['input']>;
+  deletedAt?: InputMaybe<Scalars['String']['input']>;
+  dv?: InputMaybe<Scalars['Int']['input']>;
+  history_action?: InputMaybe<FileUploadClientHistoryRecordHistoryActionType>;
+  history_date?: InputMaybe<Scalars['String']['input']>;
+  history_id?: InputMaybe<Scalars['String']['input']>;
+  isEnabled?: InputMaybe<Scalars['Boolean']['input']>;
+  name?: InputMaybe<Scalars['String']['input']>;
+  newId?: InputMaybe<Scalars['JSON']['input']>;
+  secret?: InputMaybe<Scalars['String']['input']>;
+  sender?: InputMaybe<Scalars['JSON']['input']>;
+  updatedAt?: InputMaybe<Scalars['String']['input']>;
+  updatedBy?: InputMaybe<Scalars['String']['input']>;
+  v?: InputMaybe<Scalars['Int']['input']>;
+};
+
+export enum FileUploadClientHistoryRecordHistoryActionType {
+  C = 'c',
+  D = 'd',
+  U = 'u'
+}
+
+export type FileUploadClientHistoryRecordUpdateInput = {
+  clientId?: InputMaybe<Scalars['String']['input']>;
+  createdAt?: InputMaybe<Scalars['String']['input']>;
+  createdBy?: InputMaybe<Scalars['String']['input']>;
+  deletedAt?: InputMaybe<Scalars['String']['input']>;
+  dv?: InputMaybe<Scalars['Int']['input']>;
+  history_action?: InputMaybe<FileUploadClientHistoryRecordHistoryActionType>;
+  history_date?: InputMaybe<Scalars['String']['input']>;
+  history_id?: InputMaybe<Scalars['String']['input']>;
+  isEnabled?: InputMaybe<Scalars['Boolean']['input']>;
+  name?: InputMaybe<Scalars['String']['input']>;
+  newId?: InputMaybe<Scalars['JSON']['input']>;
+  secret?: InputMaybe<Scalars['String']['input']>;
+  sender?: InputMaybe<Scalars['JSON']['input']>;
+  updatedAt?: InputMaybe<Scalars['String']['input']>;
+  updatedBy?: InputMaybe<Scalars['String']['input']>;
+  v?: InputMaybe<Scalars['Int']['input']>;
+};
+
+export type FileUploadClientHistoryRecordWhereInput = {
+  AND?: InputMaybe<Array<InputMaybe<FileUploadClientHistoryRecordWhereInput>>>;
+  OR?: InputMaybe<Array<InputMaybe<FileUploadClientHistoryRecordWhereInput>>>;
+  clientId?: InputMaybe<Scalars['String']['input']>;
+  clientId_contains?: InputMaybe<Scalars['String']['input']>;
+  clientId_contains_i?: InputMaybe<Scalars['String']['input']>;
+  clientId_ends_with?: InputMaybe<Scalars['String']['input']>;
+  clientId_ends_with_i?: InputMaybe<Scalars['String']['input']>;
+  clientId_i?: InputMaybe<Scalars['String']['input']>;
+  clientId_in?: InputMaybe<Array<InputMaybe<Scalars['String']['input']>>>;
+  clientId_not?: InputMaybe<Scalars['String']['input']>;
+  clientId_not_contains?: InputMaybe<Scalars['String']['input']>;
+  clientId_not_contains_i?: InputMaybe<Scalars['String']['input']>;
+  clientId_not_ends_with?: InputMaybe<Scalars['String']['input']>;
+  clientId_not_ends_with_i?: InputMaybe<Scalars['String']['input']>;
+  clientId_not_i?: InputMaybe<Scalars['String']['input']>;
+  clientId_not_in?: InputMaybe<Array<InputMaybe<Scalars['String']['input']>>>;
+  clientId_not_starts_with?: InputMaybe<Scalars['String']['input']>;
+  clientId_not_starts_with_i?: InputMaybe<Scalars['String']['input']>;
+  clientId_starts_with?: InputMaybe<Scalars['String']['input']>;
+  clientId_starts_with_i?: InputMaybe<Scalars['String']['input']>;
+  createdAt?: InputMaybe<Scalars['String']['input']>;
+  createdAt_gt?: InputMaybe<Scalars['String']['input']>;
+  createdAt_gte?: InputMaybe<Scalars['String']['input']>;
+  createdAt_in?: InputMaybe<Array<InputMaybe<Scalars['String']['input']>>>;
+  createdAt_lt?: InputMaybe<Scalars['String']['input']>;
+  createdAt_lte?: InputMaybe<Scalars['String']['input']>;
+  createdAt_not?: InputMaybe<Scalars['String']['input']>;
+  createdAt_not_in?: InputMaybe<Array<InputMaybe<Scalars['String']['input']>>>;
+  createdBy?: InputMaybe<Scalars['String']['input']>;
+  createdBy_in?: InputMaybe<Array<InputMaybe<Scalars['String']['input']>>>;
+  createdBy_not?: InputMaybe<Scalars['String']['input']>;
+  createdBy_not_in?: InputMaybe<Array<InputMaybe<Scalars['String']['input']>>>;
+  deletedAt?: InputMaybe<Scalars['String']['input']>;
+  deletedAt_gt?: InputMaybe<Scalars['String']['input']>;
+  deletedAt_gte?: InputMaybe<Scalars['String']['input']>;
+  deletedAt_in?: InputMaybe<Array<InputMaybe<Scalars['String']['input']>>>;
+  deletedAt_lt?: InputMaybe<Scalars['String']['input']>;
+  deletedAt_lte?: InputMaybe<Scalars['String']['input']>;
+  deletedAt_not?: InputMaybe<Scalars['String']['input']>;
+  deletedAt_not_in?: InputMaybe<Array<InputMaybe<Scalars['String']['input']>>>;
+  dv?: InputMaybe<Scalars['Int']['input']>;
+  dv_gt?: InputMaybe<Scalars['Int']['input']>;
+  dv_gte?: InputMaybe<Scalars['Int']['input']>;
+  dv_in?: InputMaybe<Array<InputMaybe<Scalars['Int']['input']>>>;
+  dv_lt?: InputMaybe<Scalars['Int']['input']>;
+  dv_lte?: InputMaybe<Scalars['Int']['input']>;
+  dv_not?: InputMaybe<Scalars['Int']['input']>;
+  dv_not_in?: InputMaybe<Array<InputMaybe<Scalars['Int']['input']>>>;
+  history_action?: InputMaybe<FileUploadClientHistoryRecordHistoryActionType>;
+  history_action_in?: InputMaybe<Array<InputMaybe<FileUploadClientHistoryRecordHistoryActionType>>>;
+  history_action_not?: InputMaybe<FileUploadClientHistoryRecordHistoryActionType>;
+  history_action_not_in?: InputMaybe<Array<InputMaybe<FileUploadClientHistoryRecordHistoryActionType>>>;
+  history_date?: InputMaybe<Scalars['String']['input']>;
+  history_date_gt?: InputMaybe<Scalars['String']['input']>;
+  history_date_gte?: InputMaybe<Scalars['String']['input']>;
+  history_date_in?: InputMaybe<Array<InputMaybe<Scalars['String']['input']>>>;
+  history_date_lt?: InputMaybe<Scalars['String']['input']>;
+  history_date_lte?: InputMaybe<Scalars['String']['input']>;
+  history_date_not?: InputMaybe<Scalars['String']['input']>;
+  history_date_not_in?: InputMaybe<Array<InputMaybe<Scalars['String']['input']>>>;
+  history_id?: InputMaybe<Scalars['String']['input']>;
+  history_id_in?: InputMaybe<Array<InputMaybe<Scalars['String']['input']>>>;
+  history_id_not?: InputMaybe<Scalars['String']['input']>;
+  history_id_not_in?: InputMaybe<Array<InputMaybe<Scalars['String']['input']>>>;
+  id?: InputMaybe<Scalars['ID']['input']>;
+  id_in?: InputMaybe<Array<InputMaybe<Scalars['ID']['input']>>>;
+  id_not?: InputMaybe<Scalars['ID']['input']>;
+  id_not_in?: InputMaybe<Array<InputMaybe<Scalars['ID']['input']>>>;
+  isEnabled?: InputMaybe<Scalars['Boolean']['input']>;
+  isEnabled_not?: InputMaybe<Scalars['Boolean']['input']>;
+  name?: InputMaybe<Scalars['String']['input']>;
+  name_contains?: InputMaybe<Scalars['String']['input']>;
+  name_contains_i?: InputMaybe<Scalars['String']['input']>;
+  name_ends_with?: InputMaybe<Scalars['String']['input']>;
+  name_ends_with_i?: InputMaybe<Scalars['String']['input']>;
+  name_i?: InputMaybe<Scalars['String']['input']>;
+  name_in?: InputMaybe<Array<InputMaybe<Scalars['String']['input']>>>;
+  name_not?: InputMaybe<Scalars['String']['input']>;
+  name_not_contains?: InputMaybe<Scalars['String']['input']>;
+  name_not_contains_i?: InputMaybe<Scalars['String']['input']>;
+  name_not_ends_with?: InputMaybe<Scalars['String']['input']>;
+  name_not_ends_with_i?: InputMaybe<Scalars['String']['input']>;
+  name_not_i?: InputMaybe<Scalars['String']['input']>;
+  name_not_in?: InputMaybe<Array<InputMaybe<Scalars['String']['input']>>>;
+  name_not_starts_with?: InputMaybe<Scalars['String']['input']>;
+  name_not_starts_with_i?: InputMaybe<Scalars['String']['input']>;
+  name_starts_with?: InputMaybe<Scalars['String']['input']>;
+  name_starts_with_i?: InputMaybe<Scalars['String']['input']>;
+  newId?: InputMaybe<Scalars['JSON']['input']>;
+  newId_in?: InputMaybe<Array<InputMaybe<Scalars['JSON']['input']>>>;
+  newId_not?: InputMaybe<Scalars['JSON']['input']>;
+  newId_not_in?: InputMaybe<Array<InputMaybe<Scalars['JSON']['input']>>>;
+  secret?: InputMaybe<Scalars['String']['input']>;
+  secret_contains?: InputMaybe<Scalars['String']['input']>;
+  secret_contains_i?: InputMaybe<Scalars['String']['input']>;
+  secret_ends_with?: InputMaybe<Scalars['String']['input']>;
+  secret_ends_with_i?: InputMaybe<Scalars['String']['input']>;
+  secret_i?: InputMaybe<Scalars['String']['input']>;
+  secret_in?: InputMaybe<Array<InputMaybe<Scalars['String']['input']>>>;
+  secret_not?: InputMaybe<Scalars['String']['input']>;
+  secret_not_contains?: InputMaybe<Scalars['String']['input']>;
+  secret_not_contains_i?: InputMaybe<Scalars['String']['input']>;
+  secret_not_ends_with?: InputMaybe<Scalars['String']['input']>;
+  secret_not_ends_with_i?: InputMaybe<Scalars['String']['input']>;
+  secret_not_i?: InputMaybe<Scalars['String']['input']>;
+  secret_not_in?: InputMaybe<Array<InputMaybe<Scalars['String']['input']>>>;
+  secret_not_starts_with?: InputMaybe<Scalars['String']['input']>;
+  secret_not_starts_with_i?: InputMaybe<Scalars['String']['input']>;
+  secret_starts_with?: InputMaybe<Scalars['String']['input']>;
+  secret_starts_with_i?: InputMaybe<Scalars['String']['input']>;
+  sender?: InputMaybe<Scalars['JSON']['input']>;
+  sender_in?: InputMaybe<Array<InputMaybe<Scalars['JSON']['input']>>>;
+  sender_not?: InputMaybe<Scalars['JSON']['input']>;
+  sender_not_in?: InputMaybe<Array<InputMaybe<Scalars['JSON']['input']>>>;
+  updatedAt?: InputMaybe<Scalars['String']['input']>;
+  updatedAt_gt?: InputMaybe<Scalars['String']['input']>;
+  updatedAt_gte?: InputMaybe<Scalars['String']['input']>;
+  updatedAt_in?: InputMaybe<Array<InputMaybe<Scalars['String']['input']>>>;
+  updatedAt_lt?: InputMaybe<Scalars['String']['input']>;
+  updatedAt_lte?: InputMaybe<Scalars['String']['input']>;
+  updatedAt_not?: InputMaybe<Scalars['String']['input']>;
+  updatedAt_not_in?: InputMaybe<Array<InputMaybe<Scalars['String']['input']>>>;
+  updatedBy?: InputMaybe<Scalars['String']['input']>;
+  updatedBy_in?: InputMaybe<Array<InputMaybe<Scalars['String']['input']>>>;
+  updatedBy_not?: InputMaybe<Scalars['String']['input']>;
+  updatedBy_not_in?: InputMaybe<Array<InputMaybe<Scalars['String']['input']>>>;
+  v?: InputMaybe<Scalars['Int']['input']>;
+  v_gt?: InputMaybe<Scalars['Int']['input']>;
+  v_gte?: InputMaybe<Scalars['Int']['input']>;
+  v_in?: InputMaybe<Array<InputMaybe<Scalars['Int']['input']>>>;
+  v_lt?: InputMaybe<Scalars['Int']['input']>;
+  v_lte?: InputMaybe<Scalars['Int']['input']>;
+  v_not?: InputMaybe<Scalars['Int']['input']>;
+  v_not_in?: InputMaybe<Array<InputMaybe<Scalars['Int']['input']>>>;
+};
+
+export type FileUploadClientHistoryRecordWhereUniqueInput = {
+  id: Scalars['ID']['input'];
+};
+
+export type FileUploadClientHistoryRecordsCreateInput = {
+  data?: InputMaybe<FileUploadClientHistoryRecordCreateInput>;
+};
+
+export type FileUploadClientHistoryRecordsUpdateInput = {
+  data?: InputMaybe<FileUploadClientHistoryRecordUpdateInput>;
+  id: Scalars['ID']['input'];
+};
+
+export type FileUploadClientUpdateInput = {
+  clientId?: InputMaybe<Scalars['String']['input']>;
+  createdAt?: InputMaybe<Scalars['String']['input']>;
+  createdBy?: InputMaybe<UserRelateToOneInput>;
+  deletedAt?: InputMaybe<Scalars['String']['input']>;
+  dv?: InputMaybe<Scalars['Int']['input']>;
+  isEnabled?: InputMaybe<Scalars['Boolean']['input']>;
+  name?: InputMaybe<Scalars['String']['input']>;
+  newId?: InputMaybe<Scalars['String']['input']>;
+  secret?: InputMaybe<Scalars['String']['input']>;
+  sender?: InputMaybe<SenderFieldInput>;
+  updatedAt?: InputMaybe<Scalars['String']['input']>;
+  updatedBy?: InputMaybe<UserRelateToOneInput>;
+  v?: InputMaybe<Scalars['Int']['input']>;
+};
+
+export type FileUploadClientWhereInput = {
+  AND?: InputMaybe<Array<InputMaybe<FileUploadClientWhereInput>>>;
+  OR?: InputMaybe<Array<InputMaybe<FileUploadClientWhereInput>>>;
+  clientId?: InputMaybe<Scalars['String']['input']>;
+  clientId_contains?: InputMaybe<Scalars['String']['input']>;
+  clientId_contains_i?: InputMaybe<Scalars['String']['input']>;
+  clientId_ends_with?: InputMaybe<Scalars['String']['input']>;
+  clientId_ends_with_i?: InputMaybe<Scalars['String']['input']>;
+  clientId_i?: InputMaybe<Scalars['String']['input']>;
+  clientId_in?: InputMaybe<Array<InputMaybe<Scalars['String']['input']>>>;
+  clientId_not?: InputMaybe<Scalars['String']['input']>;
+  clientId_not_contains?: InputMaybe<Scalars['String']['input']>;
+  clientId_not_contains_i?: InputMaybe<Scalars['String']['input']>;
+  clientId_not_ends_with?: InputMaybe<Scalars['String']['input']>;
+  clientId_not_ends_with_i?: InputMaybe<Scalars['String']['input']>;
+  clientId_not_i?: InputMaybe<Scalars['String']['input']>;
+  clientId_not_in?: InputMaybe<Array<InputMaybe<Scalars['String']['input']>>>;
+  clientId_not_starts_with?: InputMaybe<Scalars['String']['input']>;
+  clientId_not_starts_with_i?: InputMaybe<Scalars['String']['input']>;
+  clientId_starts_with?: InputMaybe<Scalars['String']['input']>;
+  clientId_starts_with_i?: InputMaybe<Scalars['String']['input']>;
+  createdAt?: InputMaybe<Scalars['String']['input']>;
+  createdAt_gt?: InputMaybe<Scalars['String']['input']>;
+  createdAt_gte?: InputMaybe<Scalars['String']['input']>;
+  createdAt_in?: InputMaybe<Array<InputMaybe<Scalars['String']['input']>>>;
+  createdAt_lt?: InputMaybe<Scalars['String']['input']>;
+  createdAt_lte?: InputMaybe<Scalars['String']['input']>;
+  createdAt_not?: InputMaybe<Scalars['String']['input']>;
+  createdAt_not_in?: InputMaybe<Array<InputMaybe<Scalars['String']['input']>>>;
+  createdBy?: InputMaybe<UserWhereInput>;
+  createdBy_is_null?: InputMaybe<Scalars['Boolean']['input']>;
+  deletedAt?: InputMaybe<Scalars['String']['input']>;
+  deletedAt_gt?: InputMaybe<Scalars['String']['input']>;
+  deletedAt_gte?: InputMaybe<Scalars['String']['input']>;
+  deletedAt_in?: InputMaybe<Array<InputMaybe<Scalars['String']['input']>>>;
+  deletedAt_lt?: InputMaybe<Scalars['String']['input']>;
+  deletedAt_lte?: InputMaybe<Scalars['String']['input']>;
+  deletedAt_not?: InputMaybe<Scalars['String']['input']>;
+  deletedAt_not_in?: InputMaybe<Array<InputMaybe<Scalars['String']['input']>>>;
+  dv?: InputMaybe<Scalars['Int']['input']>;
+  dv_gt?: InputMaybe<Scalars['Int']['input']>;
+  dv_gte?: InputMaybe<Scalars['Int']['input']>;
+  dv_in?: InputMaybe<Array<InputMaybe<Scalars['Int']['input']>>>;
+  dv_lt?: InputMaybe<Scalars['Int']['input']>;
+  dv_lte?: InputMaybe<Scalars['Int']['input']>;
+  dv_not?: InputMaybe<Scalars['Int']['input']>;
+  dv_not_in?: InputMaybe<Array<InputMaybe<Scalars['Int']['input']>>>;
+  id?: InputMaybe<Scalars['ID']['input']>;
+  id_in?: InputMaybe<Array<InputMaybe<Scalars['ID']['input']>>>;
+  id_not?: InputMaybe<Scalars['ID']['input']>;
+  id_not_in?: InputMaybe<Array<InputMaybe<Scalars['ID']['input']>>>;
+  isEnabled?: InputMaybe<Scalars['Boolean']['input']>;
+  isEnabled_not?: InputMaybe<Scalars['Boolean']['input']>;
+  name?: InputMaybe<Scalars['String']['input']>;
+  name_contains?: InputMaybe<Scalars['String']['input']>;
+  name_contains_i?: InputMaybe<Scalars['String']['input']>;
+  name_ends_with?: InputMaybe<Scalars['String']['input']>;
+  name_ends_with_i?: InputMaybe<Scalars['String']['input']>;
+  name_i?: InputMaybe<Scalars['String']['input']>;
+  name_in?: InputMaybe<Array<InputMaybe<Scalars['String']['input']>>>;
+  name_not?: InputMaybe<Scalars['String']['input']>;
+  name_not_contains?: InputMaybe<Scalars['String']['input']>;
+  name_not_contains_i?: InputMaybe<Scalars['String']['input']>;
+  name_not_ends_with?: InputMaybe<Scalars['String']['input']>;
+  name_not_ends_with_i?: InputMaybe<Scalars['String']['input']>;
+  name_not_i?: InputMaybe<Scalars['String']['input']>;
+  name_not_in?: InputMaybe<Array<InputMaybe<Scalars['String']['input']>>>;
+  name_not_starts_with?: InputMaybe<Scalars['String']['input']>;
+  name_not_starts_with_i?: InputMaybe<Scalars['String']['input']>;
+  name_starts_with?: InputMaybe<Scalars['String']['input']>;
+  name_starts_with_i?: InputMaybe<Scalars['String']['input']>;
+  newId?: InputMaybe<Scalars['String']['input']>;
+  newId_in?: InputMaybe<Array<InputMaybe<Scalars['String']['input']>>>;
+  newId_not?: InputMaybe<Scalars['String']['input']>;
+  newId_not_in?: InputMaybe<Array<InputMaybe<Scalars['String']['input']>>>;
+  secret?: InputMaybe<Scalars['String']['input']>;
+  secret_contains?: InputMaybe<Scalars['String']['input']>;
+  secret_contains_i?: InputMaybe<Scalars['String']['input']>;
+  secret_ends_with?: InputMaybe<Scalars['String']['input']>;
+  secret_ends_with_i?: InputMaybe<Scalars['String']['input']>;
+  secret_i?: InputMaybe<Scalars['String']['input']>;
+  secret_in?: InputMaybe<Array<InputMaybe<Scalars['String']['input']>>>;
+  secret_not?: InputMaybe<Scalars['String']['input']>;
+  secret_not_contains?: InputMaybe<Scalars['String']['input']>;
+  secret_not_contains_i?: InputMaybe<Scalars['String']['input']>;
+  secret_not_ends_with?: InputMaybe<Scalars['String']['input']>;
+  secret_not_ends_with_i?: InputMaybe<Scalars['String']['input']>;
+  secret_not_i?: InputMaybe<Scalars['String']['input']>;
+  secret_not_in?: InputMaybe<Array<InputMaybe<Scalars['String']['input']>>>;
+  secret_not_starts_with?: InputMaybe<Scalars['String']['input']>;
+  secret_not_starts_with_i?: InputMaybe<Scalars['String']['input']>;
+  secret_starts_with?: InputMaybe<Scalars['String']['input']>;
+  secret_starts_with_i?: InputMaybe<Scalars['String']['input']>;
+  sender?: InputMaybe<SenderFieldInput>;
+  sender_in?: InputMaybe<Array<InputMaybe<SenderFieldInput>>>;
+  sender_not?: InputMaybe<SenderFieldInput>;
+  sender_not_in?: InputMaybe<Array<InputMaybe<SenderFieldInput>>>;
+  updatedAt?: InputMaybe<Scalars['String']['input']>;
+  updatedAt_gt?: InputMaybe<Scalars['String']['input']>;
+  updatedAt_gte?: InputMaybe<Scalars['String']['input']>;
+  updatedAt_in?: InputMaybe<Array<InputMaybe<Scalars['String']['input']>>>;
+  updatedAt_lt?: InputMaybe<Scalars['String']['input']>;
+  updatedAt_lte?: InputMaybe<Scalars['String']['input']>;
+  updatedAt_not?: InputMaybe<Scalars['String']['input']>;
+  updatedAt_not_in?: InputMaybe<Array<InputMaybe<Scalars['String']['input']>>>;
+  updatedBy?: InputMaybe<UserWhereInput>;
+  updatedBy_is_null?: InputMaybe<Scalars['Boolean']['input']>;
+  v?: InputMaybe<Scalars['Int']['input']>;
+  v_gt?: InputMaybe<Scalars['Int']['input']>;
+  v_gte?: InputMaybe<Scalars['Int']['input']>;
+  v_in?: InputMaybe<Array<InputMaybe<Scalars['Int']['input']>>>;
+  v_lt?: InputMaybe<Scalars['Int']['input']>;
+  v_lte?: InputMaybe<Scalars['Int']['input']>;
+  v_not?: InputMaybe<Scalars['Int']['input']>;
+  v_not_in?: InputMaybe<Array<InputMaybe<Scalars['Int']['input']>>>;
+};
+
+export type FileUploadClientWhereUniqueInput = {
+  id: Scalars['ID']['input'];
+};
+
+export type FileUploadClientsCreateInput = {
+  data?: InputMaybe<FileUploadClientCreateInput>;
+};
+
+export type FileUploadClientsUpdateInput = {
+  data?: InputMaybe<FileUploadClientUpdateInput>;
+  id: Scalars['ID']['input'];
+};
+
 export type FindOrganizationByAddressMeterType = {
   __typename?: 'FindOrganizationByAddressMeterType';
   accountNumber?: Maybe<Scalars['String']['output']>;
@@ -48934,6 +49355,14 @@ export type Mutation = {
   createFileRecordHistoryRecords?: Maybe<Array<Maybe<FileRecordHistoryRecord>>>;
   /**  Create multiple FileRecord items.  */
   createFileRecords?: Maybe<Array<Maybe<FileRecord>>>;
+  /**  Create a single FileUploadClient item.  */
+  createFileUploadClient?: Maybe<FileUploadClient>;
+  /**  Create a single FileUploadClientHistoryRecord item.  */
+  createFileUploadClientHistoryRecord?: Maybe<FileUploadClientHistoryRecord>;
+  /**  Create multiple FileUploadClientHistoryRecord items.  */
+  createFileUploadClientHistoryRecords?: Maybe<Array<Maybe<FileUploadClientHistoryRecord>>>;
+  /**  Create multiple FileUploadClient items.  */
+  createFileUploadClients?: Maybe<Array<Maybe<FileUploadClient>>>;
   /**  Create a single FindOrganizationsByTinLog item.  */
   createFindOrganizationsByTinLog?: Maybe<FindOrganizationsByTinLog>;
   /**  Create multiple FindOrganizationsByTinLog items.  */
@@ -50188,6 +50617,14 @@ export type Mutation = {
   deleteFileRecordHistoryRecords?: Maybe<Array<Maybe<FileRecordHistoryRecord>>>;
   /**  Delete multiple FileRecord items by ID.  */
   deleteFileRecords?: Maybe<Array<Maybe<FileRecord>>>;
+  /**  Delete a single FileUploadClient item by ID.  */
+  deleteFileUploadClient?: Maybe<FileUploadClient>;
+  /**  Delete a single FileUploadClientHistoryRecord item by ID.  */
+  deleteFileUploadClientHistoryRecord?: Maybe<FileUploadClientHistoryRecord>;
+  /**  Delete multiple FileUploadClientHistoryRecord items by ID.  */
+  deleteFileUploadClientHistoryRecords?: Maybe<Array<Maybe<FileUploadClientHistoryRecord>>>;
+  /**  Delete multiple FileUploadClient items by ID.  */
+  deleteFileUploadClients?: Maybe<Array<Maybe<FileUploadClient>>>;
   /**  Delete a single FindOrganizationsByTinLog item by ID.  */
   deleteFindOrganizationsByTinLog?: Maybe<FindOrganizationsByTinLog>;
   /**  Delete multiple FindOrganizationsByTinLog items by ID.  */
@@ -54773,6 +55210,14 @@ export type Mutation = {
   updateFileRecordHistoryRecords?: Maybe<Array<Maybe<FileRecordHistoryRecord>>>;
   /**  Update multiple FileRecord items by ID.  */
   updateFileRecords?: Maybe<Array<Maybe<FileRecord>>>;
+  /**  Update a single FileUploadClient item by ID.  */
+  updateFileUploadClient?: Maybe<FileUploadClient>;
+  /**  Update a single FileUploadClientHistoryRecord item by ID.  */
+  updateFileUploadClientHistoryRecord?: Maybe<FileUploadClientHistoryRecord>;
+  /**  Update multiple FileUploadClientHistoryRecord items by ID.  */
+  updateFileUploadClientHistoryRecords?: Maybe<Array<Maybe<FileUploadClientHistoryRecord>>>;
+  /**  Update multiple FileUploadClient items by ID.  */
+  updateFileUploadClients?: Maybe<Array<Maybe<FileUploadClient>>>;
   /**  Update a single FindOrganizationsByTinLog item by ID.  */
   updateFindOrganizationsByTinLog?: Maybe<FindOrganizationsByTinLog>;
   /**  Update multiple FindOrganizationsByTinLog items by ID.  */
@@ -56904,6 +57349,26 @@ export type MutationCreateFileRecordHistoryRecordsArgs = {
 
 export type MutationCreateFileRecordsArgs = {
   data?: InputMaybe<Array<InputMaybe<FileRecordsCreateInput>>>;
+};
+
+
+export type MutationCreateFileUploadClientArgs = {
+  data?: InputMaybe<FileUploadClientCreateInput>;
+};
+
+
+export type MutationCreateFileUploadClientHistoryRecordArgs = {
+  data?: InputMaybe<FileUploadClientHistoryRecordCreateInput>;
+};
+
+
+export type MutationCreateFileUploadClientHistoryRecordsArgs = {
+  data?: InputMaybe<Array<InputMaybe<FileUploadClientHistoryRecordsCreateInput>>>;
+};
+
+
+export type MutationCreateFileUploadClientsArgs = {
+  data?: InputMaybe<Array<InputMaybe<FileUploadClientsCreateInput>>>;
 };
 
 
@@ -60043,6 +60508,26 @@ export type MutationDeleteFileRecordHistoryRecordsArgs = {
 
 
 export type MutationDeleteFileRecordsArgs = {
+  ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+};
+
+
+export type MutationDeleteFileUploadClientArgs = {
+  id: Scalars['ID']['input'];
+};
+
+
+export type MutationDeleteFileUploadClientHistoryRecordArgs = {
+  id: Scalars['ID']['input'];
+};
+
+
+export type MutationDeleteFileUploadClientHistoryRecordsArgs = {
+  ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+};
+
+
+export type MutationDeleteFileUploadClientsArgs = {
   ids?: InputMaybe<Array<Scalars['ID']['input']>>;
 };
 
@@ -63546,6 +64031,28 @@ export type MutationUpdateFileRecordHistoryRecordsArgs = {
 
 export type MutationUpdateFileRecordsArgs = {
   data?: InputMaybe<Array<InputMaybe<FileRecordsUpdateInput>>>;
+};
+
+
+export type MutationUpdateFileUploadClientArgs = {
+  data?: InputMaybe<FileUploadClientUpdateInput>;
+  id: Scalars['ID']['input'];
+};
+
+
+export type MutationUpdateFileUploadClientHistoryRecordArgs = {
+  data?: InputMaybe<FileUploadClientHistoryRecordUpdateInput>;
+  id: Scalars['ID']['input'];
+};
+
+
+export type MutationUpdateFileUploadClientHistoryRecordsArgs = {
+  data?: InputMaybe<Array<InputMaybe<FileUploadClientHistoryRecordsUpdateInput>>>;
+};
+
+
+export type MutationUpdateFileUploadClientsArgs = {
+  data?: InputMaybe<Array<InputMaybe<FileUploadClientsUpdateInput>>>;
 };
 
 
@@ -79848,6 +80355,10 @@ export type Query = {
   FileRecord?: Maybe<FileRecord>;
   /**  Search for the FileRecordHistoryRecord item with the matching ID.  */
   FileRecordHistoryRecord?: Maybe<FileRecordHistoryRecord>;
+  /**  Search for the FileUploadClient item with the matching ID.  */
+  FileUploadClient?: Maybe<FileUploadClient>;
+  /**  Search for the FileUploadClientHistoryRecord item with the matching ID.  */
+  FileUploadClientHistoryRecord?: Maybe<FileUploadClientHistoryRecord>;
   /**  Search for the FindOrganizationsByTinLog item with the matching ID.  */
   FindOrganizationsByTinLog?: Maybe<FindOrganizationsByTinLog>;
   /**  Search for the Incident item with the matching ID.  */
@@ -80474,6 +80985,10 @@ export type Query = {
   _FileRecordHistoryRecordsMeta?: Maybe<_ListMeta>;
   /**  Retrieve the meta-data for the FileRecord list.  */
   _FileRecordsMeta?: Maybe<_ListMeta>;
+  /**  Retrieve the meta-data for the FileUploadClientHistoryRecord list.  */
+  _FileUploadClientHistoryRecordsMeta?: Maybe<_ListMeta>;
+  /**  Retrieve the meta-data for the FileUploadClient list.  */
+  _FileUploadClientsMeta?: Maybe<_ListMeta>;
   /**  Retrieve the meta-data for the FindOrganizationsByTinLog list.  */
   _FindOrganizationsByTinLogsMeta?: Maybe<_ListMeta>;
   /**  Retrieve the meta-data for the IncidentChange list.  */
@@ -81122,6 +81637,10 @@ export type Query = {
   _allFileRecordHistoryRecordsMeta?: Maybe<_QueryMeta>;
   /**  Perform a meta-query on all FileRecord items which match the where clause.  */
   _allFileRecordsMeta?: Maybe<_QueryMeta>;
+  /**  Perform a meta-query on all FileUploadClientHistoryRecord items which match the where clause.  */
+  _allFileUploadClientHistoryRecordsMeta?: Maybe<_QueryMeta>;
+  /**  Perform a meta-query on all FileUploadClient items which match the where clause.  */
+  _allFileUploadClientsMeta?: Maybe<_QueryMeta>;
   /**  Perform a meta-query on all FindOrganizationsByTinLog items which match the where clause.  */
   _allFindOrganizationsByTinLogsMeta?: Maybe<_QueryMeta>;
   /**  Perform a meta-query on all IncidentChange items which match the where clause.  */
@@ -81779,6 +82298,10 @@ export type Query = {
   allFileRecordHistoryRecords?: Maybe<Array<Maybe<FileRecordHistoryRecord>>>;
   /**  Search for all FileRecord items which match the where clause.  */
   allFileRecords?: Maybe<Array<Maybe<FileRecord>>>;
+  /**  Search for all FileUploadClientHistoryRecord items which match the where clause.  */
+  allFileUploadClientHistoryRecords?: Maybe<Array<Maybe<FileUploadClientHistoryRecord>>>;
+  /**  Search for all FileUploadClient items which match the where clause.  */
+  allFileUploadClients?: Maybe<Array<Maybe<FileUploadClient>>>;
   /**  Search for all FindOrganizationsByTinLog items which match the where clause.  */
   allFindOrganizationsByTinLogs?: Maybe<Array<Maybe<FindOrganizationsByTinLog>>>;
   /**  Search for all IncidentChange items which match the where clause.  */
@@ -83060,6 +83583,16 @@ export type QueryFileRecordArgs = {
 
 export type QueryFileRecordHistoryRecordArgs = {
   where: FileRecordHistoryRecordWhereUniqueInput;
+};
+
+
+export type QueryFileUploadClientArgs = {
+  where: FileUploadClientWhereUniqueInput;
+};
+
+
+export type QueryFileUploadClientHistoryRecordArgs = {
+  where: FileUploadClientHistoryRecordWhereUniqueInput;
 };
 
 
@@ -85215,6 +85748,26 @@ export type Query_AllFileRecordsMetaArgs = {
   skip?: InputMaybe<Scalars['Int']['input']>;
   sortBy?: InputMaybe<Array<SortFileRecordsBy>>;
   where?: InputMaybe<FileRecordWhereInput>;
+};
+
+
+export type Query_AllFileUploadClientHistoryRecordsMetaArgs = {
+  first?: InputMaybe<Scalars['Int']['input']>;
+  orderBy?: InputMaybe<Scalars['String']['input']>;
+  search?: InputMaybe<Scalars['String']['input']>;
+  skip?: InputMaybe<Scalars['Int']['input']>;
+  sortBy?: InputMaybe<Array<SortFileUploadClientHistoryRecordsBy>>;
+  where?: InputMaybe<FileUploadClientHistoryRecordWhereInput>;
+};
+
+
+export type Query_AllFileUploadClientsMetaArgs = {
+  first?: InputMaybe<Scalars['Int']['input']>;
+  orderBy?: InputMaybe<Scalars['String']['input']>;
+  search?: InputMaybe<Scalars['String']['input']>;
+  skip?: InputMaybe<Scalars['Int']['input']>;
+  sortBy?: InputMaybe<Array<SortFileUploadClientsBy>>;
+  where?: InputMaybe<FileUploadClientWhereInput>;
 };
 
 
@@ -88360,6 +88913,26 @@ export type QueryAllFileRecordsArgs = {
   skip?: InputMaybe<Scalars['Int']['input']>;
   sortBy?: InputMaybe<Array<SortFileRecordsBy>>;
   where?: InputMaybe<FileRecordWhereInput>;
+};
+
+
+export type QueryAllFileUploadClientHistoryRecordsArgs = {
+  first?: InputMaybe<Scalars['Int']['input']>;
+  orderBy?: InputMaybe<Scalars['String']['input']>;
+  search?: InputMaybe<Scalars['String']['input']>;
+  skip?: InputMaybe<Scalars['Int']['input']>;
+  sortBy?: InputMaybe<Array<SortFileUploadClientHistoryRecordsBy>>;
+  where?: InputMaybe<FileUploadClientHistoryRecordWhereInput>;
+};
+
+
+export type QueryAllFileUploadClientsArgs = {
+  first?: InputMaybe<Scalars['Int']['input']>;
+  orderBy?: InputMaybe<Scalars['String']['input']>;
+  search?: InputMaybe<Scalars['String']['input']>;
+  skip?: InputMaybe<Scalars['Int']['input']>;
+  sortBy?: InputMaybe<Array<SortFileUploadClientsBy>>;
+  where?: InputMaybe<FileUploadClientWhereInput>;
 };
 
 
@@ -98769,6 +99342,60 @@ export enum SortFileRecordsBy {
   UpdatedByDesc = 'updatedBy_DESC',
   UserAsc = 'user_ASC',
   UserDesc = 'user_DESC',
+  VAsc = 'v_ASC',
+  VDesc = 'v_DESC'
+}
+
+export enum SortFileUploadClientHistoryRecordsBy {
+  ClientIdAsc = 'clientId_ASC',
+  ClientIdDesc = 'clientId_DESC',
+  CreatedAtAsc = 'createdAt_ASC',
+  CreatedAtDesc = 'createdAt_DESC',
+  DeletedAtAsc = 'deletedAt_ASC',
+  DeletedAtDesc = 'deletedAt_DESC',
+  DvAsc = 'dv_ASC',
+  DvDesc = 'dv_DESC',
+  HistoryActionAsc = 'history_action_ASC',
+  HistoryActionDesc = 'history_action_DESC',
+  HistoryDateAsc = 'history_date_ASC',
+  HistoryDateDesc = 'history_date_DESC',
+  IdAsc = 'id_ASC',
+  IdDesc = 'id_DESC',
+  IsEnabledAsc = 'isEnabled_ASC',
+  IsEnabledDesc = 'isEnabled_DESC',
+  NameAsc = 'name_ASC',
+  NameDesc = 'name_DESC',
+  SecretAsc = 'secret_ASC',
+  SecretDesc = 'secret_DESC',
+  UpdatedAtAsc = 'updatedAt_ASC',
+  UpdatedAtDesc = 'updatedAt_DESC',
+  VAsc = 'v_ASC',
+  VDesc = 'v_DESC'
+}
+
+export enum SortFileUploadClientsBy {
+  ClientIdAsc = 'clientId_ASC',
+  ClientIdDesc = 'clientId_DESC',
+  CreatedAtAsc = 'createdAt_ASC',
+  CreatedAtDesc = 'createdAt_DESC',
+  CreatedByAsc = 'createdBy_ASC',
+  CreatedByDesc = 'createdBy_DESC',
+  DeletedAtAsc = 'deletedAt_ASC',
+  DeletedAtDesc = 'deletedAt_DESC',
+  DvAsc = 'dv_ASC',
+  DvDesc = 'dv_DESC',
+  IdAsc = 'id_ASC',
+  IdDesc = 'id_DESC',
+  IsEnabledAsc = 'isEnabled_ASC',
+  IsEnabledDesc = 'isEnabled_DESC',
+  NameAsc = 'name_ASC',
+  NameDesc = 'name_DESC',
+  SecretAsc = 'secret_ASC',
+  SecretDesc = 'secret_DESC',
+  UpdatedAtAsc = 'updatedAt_ASC',
+  UpdatedAtDesc = 'updatedAt_DESC',
+  UpdatedByAsc = 'updatedBy_ASC',
+  UpdatedByDesc = 'updatedBy_DESC',
   VAsc = 'v_ASC',
   VDesc = 'v_DESC'
 }

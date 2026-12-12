@@ -8,6 +8,7 @@ const get = require('lodash/get')
 const isEmpty = require('lodash/isEmpty')
 
 const conf = require('@open-condo/config')
+const { getFileClients } = require('@open-condo/files/fileClients')
 const { AwsFileAdapter, AWSFilesMiddleware } = require('@open-condo/keystone/fileAdapter/awsFileAdapter')
 const { SberCloudFileAdapter, OBSFilesMiddleware } = require('@open-condo/keystone/fileAdapter/sberCloudFileAdapter')
 
@@ -39,7 +40,6 @@ class LocalFileAdapter extends BaseLocalFileAdapter {
     constructor ({ src, path, getFilename, mediaPath }) {
         super({ src, path, getFilename })
         this.mediaPath = mediaPath
-        this._appClients = conf['FILE_UPLOAD_CONFIG'] ? get(JSON.parse(conf['FILE_UPLOAD_CONFIG']), 'clients', {}) : {}
     }
 
     isFilePathValid (filePath) {
@@ -75,11 +75,12 @@ class LocalFileAdapter extends BaseLocalFileAdapter {
         return createReadStream(this.getFilePath(file))
     }
 
-    publicUrl ({ filename, ...props }, user) {
+    async publicUrl ({ filename, ...props }, user, fileClients) {
         if ('meta' in props && props['meta']['fileClientId']) {
             const meta = props['meta']
 
             const fileClientId = meta.sourceFileClientId || meta.fileClientId
+            const clients = fileClients || await getFileClients()
             let sign
             if (user !== null) {
                 if (!conf['FILE_SECRET']) {
@@ -87,7 +88,7 @@ class LocalFileAdapter extends BaseLocalFileAdapter {
                 }
                 sign = jwt.sign(
                     { id: props.id, user, fileClientId },
-                    this._appClients[fileClientId]?.secret || conf['FILE_SECRET'],
+                    clients[fileClientId]?.secret || conf['FILE_SECRET'],
                     { expiresIn: '1h' }
                 )
             }
@@ -110,7 +111,6 @@ class LocalFilesMiddleware {
         if (typeof src !== 'string') throw new Error('LocalFilesMiddleware requires a "src" option, which must be a string.')
         this._path = path
         this._src = src
-        this._appClients = conf['FILE_UPLOAD_CONFIG'] ? get(JSON.parse(conf['FILE_UPLOAD_CONFIG']), 'clients', {}) : {}
     }
 
     prepareMiddleware () {
@@ -121,7 +121,7 @@ class LocalFilesMiddleware {
 
         const staticHandler = express.static(this._src)
 
-        app.use(this._path, (req, res, next) => {
+        app.use(this._path, async (req, res, next) => {
             const hasSign = typeof req.query?.sign === 'string' && req.query.sign.length > 0
             if (!hasSign) {
                 return staticHandler(req, res, next)
@@ -129,14 +129,20 @@ class LocalFilesMiddleware {
 
             const appId = req.path.split('/')[1]
             const { sign } = req.query
+            let fileClients
+            try {
+                fileClients = await getFileClients()
+            } catch (err) {
+                return next(err)
+            }
 
-            if (!(appId in this._appClients)) {
+            if (!(appId in fileClients)) {
                 res.status(404)
                 return res.end()
             }
 
             try {
-                jwt.verify(sign, this._appClients[appId].secret, { algorithms: ['HS256'] })
+                jwt.verify(sign, fileClients[appId].secret, { algorithms: ['HS256'] })
             } catch (e) {
                 // Expired or not valid sign provided
                 res.status(410)

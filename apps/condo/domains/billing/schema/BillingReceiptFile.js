@@ -92,7 +92,7 @@ const BillingReceiptFile = new GQLListSchema('BillingReceiptFile', {
                 }
 
                 const { filename } = file
-                const publicUrl = Adapter.publicUrl({ filename })
+                const publicUrl = await Adapter.publicUrl({ filename })
                 return {
                     ...file,
                     publicUrl,

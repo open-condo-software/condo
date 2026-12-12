@@ -63,7 +63,7 @@ async function createExportFile ({ fileName, templatePath, replaces, meta, forma
         ...FILE_META_BY_FORMATS[format],
     })
     const { filename } = fileInfo
-    const url = ExportFileAdapter.publicUrl({ filename })
+    const url = await ExportFileAdapter.publicUrl({ filename })
     return { url, fileInfo }
 }
 

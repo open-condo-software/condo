@@ -116,7 +116,7 @@ const AllMiniAppsService = new GQLCustomSchema('AllMiniAppsService', {
                 })
                 const connectedB2BApps = Object.assign({}, ...B2BAppContexts.map(ctx => ({ [ctx.app]: ctx.createdAt })))
                 for (const app of B2BApps) {
-                    const logoUrl = app.logo ? APPS_FILE_ADAPTER.publicUrl({ filename: app.logo.filename }) : null
+                    const logoUrl = app.logo ? await APPS_FILE_ADAPTER.publicUrl({ filename: app.logo.filename }) : null
                     const connected = app.id in connectedB2BApps
 
                     if (!app.isPublic && !connected) {

@@ -92,14 +92,14 @@ const SendMessageToSupportService = new GQLCustomSchema('SendMessageToSupportSer
                         stream,
                         id: `${dayjs().format('YYYY-MM-DD_HH-mm-ss')}_${generateUUIDv4()}`,
                         filename: originalFilename,
-                    }).then(({ filename, id }) => {
+                    }).then(async ({ filename, id }) => {
                         const ret = {
                             encoding,
                             filename,
                             id,
                             mimetype,
                             originalFilename,
-                            publicUrl: fileAdapter.publicUrl({ filename }),
+                            publicUrl: await fileAdapter.publicUrl({ filename }),
                         }
 
                         if (fileAdapter.acl && fileAdapter.acl.generateUrl) {
