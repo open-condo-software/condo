@@ -338,7 +338,7 @@ describe('User utils', () => {
             })
             describe('Must not support invalid IDs', () => {
                 test.each([
-                    ['non-integer numbers', faker.datatype.number({ min: 0, max: 100000, precision: 0.01 })],
+                    ['non-integer numbers', faker.datatype.number({ min: 0, max: 100000 }) + 0.5],
                     ['negative integers', -faker.datatype.number({ min: 1, max: 1000000000 })],
                 ])('%p', async (_, sub) => {
                     await expectToThrowRawGQLError(async () => {

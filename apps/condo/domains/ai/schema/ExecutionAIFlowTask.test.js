@@ -537,6 +537,86 @@ describe('ExecutionAIFlowTask', () => {
         })
     })
 
+    describe('Task cancellation', () => {
+        let executeAIFlowDelaySpy
+
+        beforeEach(() => {
+            executeAIFlowDelaySpy = jest.spyOn(executeAIFlow, 'delay')
+                .mockImplementation(async () => Promise.resolve())
+        })
+
+        afterEach(() => {
+            executeAIFlowDelaySpy.mockRestore()
+        })
+
+        const runWorkerWithStalePayload = async (task, userId) => {
+            await executeAIFlow({
+                id: task.id,
+                flowType: task.flowType,
+                context: task.context || {},
+                cleanContext: task.cleanContext || {},
+                locale: task.locale || 'en',
+                status: TASK_STATUSES.PROCESSING,
+                user: { id: userId },
+                aiSessionId: task.aiSessionId,
+            })
+        }
+
+        test('Cancelled task is not executed by the worker', async () => {
+            const [task] = await createTestExecutionAIFlowTask(adminClient, userClient.user, {
+                flowType: 'success_flow',
+                context: { some_field: faker.lorem.words(3) },
+            })
+
+            const [cancelledTask] = await updateTestExecutionAIFlowTask(adminClient, task.id, {
+                status: TASK_STATUSES.CANCELLED,
+            })
+            expect(cancelledTask.status).toBe(TASK_STATUSES.CANCELLED)
+
+            await runWorkerWithStalePayload(task, userClient.user.id)
+
+            const foundTask = await ExecutionAIFlowTask.getOne(adminClient, { id: task.id })
+            expect(foundTask.status).toBe(TASK_STATUSES.CANCELLED)
+            expect(foundTask.result).toBeNull()
+        })
+
+        test('Soft-deleted task is not executed by the worker', async () => {
+            const [task] = await createTestExecutionAIFlowTask(adminClient, userClient.user, {
+                flowType: 'success_flow',
+                context: { some_field: faker.lorem.words(3) },
+            })
+
+            await ExecutionAIFlowTask.softDelete(adminClient, task.id)
+
+            await runWorkerWithStalePayload(task, userClient.user.id)
+
+            const foundTask = await ExecutionAIFlowTask.getOne(adminClient, { id: task.id })
+            expect(foundTask.status).toBe(TASK_STATUSES.PROCESSING)
+            expect(foundTask.result).toBeNull()
+        })
+
+        test('Cancelled task cannot be moved to another status', async () => {
+            const [task] = await createTestExecutionAIFlowTask(adminClient, userClient.user, {
+                flowType: 'success_flow',
+                context: { some_field: faker.lorem.words(3) },
+            })
+
+            await updateTestExecutionAIFlowTask(adminClient, task.id, {
+                status: TASK_STATUSES.CANCELLED,
+            })
+
+            await expectToThrowGQLError(async () => {
+                await updateTestExecutionAIFlowTask(adminClient, task.id, {
+                    status: TASK_STATUSES.COMPLETED,
+                })
+            }, {
+                code: 'BAD_USER_INPUT',
+                type: 'WRONG_VALUE',
+                message: 'Status is already cancelled',
+            })
+        })
+    })
+
     describe('selectedSkillIds validation', () => {
         const makeContext = (selectedSkillIds) => ({
             userInput: 'test',

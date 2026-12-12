@@ -11,6 +11,7 @@ const {
     expectToThrowAuthenticationErrorToObjects,
     expectToThrowAuthenticationErrorToObj,
     expectToThrowValidationFailureError,
+    waitFor,
 } = require('@open-condo/keystone/test.utils')
 const { replaceDomainPrefix } = require('@open-condo/miniapp-utils/helpers/urls')
 
@@ -274,8 +275,12 @@ describe('B2BApp', () => {
             test('should show correct resolution order', async () => {
                 // Step 1: Create app with empty domains
                 const [app] = await createTestB2BApp(support)
-                let appData = await B2BApp.getOne(support, { id: app.id })
-                expect(appData.domains.mapping).toHaveLength(0)
+                let appData
+                // Reads can hit a replica with lag right after the mutation: poll until it catches up
+                await waitFor(async () => {
+                    appData = await B2BApp.getOne(support, { id: app.id })
+                    expect(appData.domains.mapping).toHaveLength(0)
+                })
 
                 // Step 2: Add OIDC client with redirect URIs - expect indexes 2-3 to appear
                 const [oidcClient, { payload }] = await createTestOidcClient(support)
@@ -288,39 +293,46 @@ describe('B2BApp', () => {
                         redirect_uris: ['https://app1.example.com/oidc/callback', 'https://app2.example.com/api/oidc/callback'],
                     },
                 })
-                appData = await B2BApp.getOne(support, { id: app.id })
-                expect(appData.domains.mapping).toHaveLength(2)
-                expect(appData.domains.mapping).toEqual(expect.arrayContaining([
-                    { from: 'https://app1.example.com', to: expectedAppDomain(app.id, 2) },
-                    { from: 'https://app2.example.com', to: expectedAppDomain(app.id, 3) },
-                ]))
+                // Reads can hit a replica with lag right after the mutation: poll until it catches up
+                await waitFor(async () => {
+                    appData = await B2BApp.getOne(support, { id: app.id })
+                    expect(appData.domains.mapping).toHaveLength(2)
+                    expect(appData.domains.mapping).toEqual(expect.arrayContaining([
+                        { from: 'https://app1.example.com', to: expectedAppDomain(app.id, 2) },
+                        { from: 'https://app2.example.com', to: expectedAppDomain(app.id, 3) },
+                    ]))
+                })
 
                 // Step 3: Add additional domains - expect index 4-5 to appear
                 await updateTestB2BApp(support, app.id, {
                     additionalDomains: ['https://cdn.example.com', 'https://api.example.com'],
                 })
-                appData = await B2BApp.getOne(support, { id: app.id })
-                expect(appData.domains.mapping).toHaveLength(4)
-                expect(appData.domains.mapping).toEqual(expect.arrayContaining([
-                    { from: 'https://app1.example.com', to: expectedAppDomain(app.id, 2) },
-                    { from: 'https://app2.example.com', to: expectedAppDomain(app.id, 3) },
-                    { from: 'https://cdn.example.com', to: expectedAppDomain(app.id, 4) },
-                    { from: 'https://api.example.com', to: expectedAppDomain(app.id, 5) },
-                ]))
+                await waitFor(async () => {
+                    appData = await B2BApp.getOne(support, { id: app.id })
+                    expect(appData.domains.mapping).toHaveLength(4)
+                    expect(appData.domains.mapping).toEqual(expect.arrayContaining([
+                        { from: 'https://app1.example.com', to: expectedAppDomain(app.id, 2) },
+                        { from: 'https://app2.example.com', to: expectedAppDomain(app.id, 3) },
+                        { from: 'https://cdn.example.com', to: expectedAppDomain(app.id, 4) },
+                        { from: 'https://api.example.com', to: expectedAppDomain(app.id, 5) },
+                    ]))
+                })
 
                 // Step 4: Add appUrl - expect index 1 to appear
                 await updateTestB2BApp(support, app.id, {
                     appUrl: 'https://main.example.com/app',
                 })
-                appData = await B2BApp.getOne(support, { id: app.id })
-                expect(appData.domains.mapping).toHaveLength(5)
-                expect(appData.domains.mapping).toEqual(expect.arrayContaining([
-                    { from: 'https://main.example.com', to: expectedAppDomain(app.id, 1) },
-                    { from: 'https://app1.example.com', to: expectedAppDomain(app.id, 2) },
-                    { from: 'https://app2.example.com', to: expectedAppDomain(app.id, 3) },
-                    { from: 'https://cdn.example.com', to: expectedAppDomain(app.id, 4) },
-                    { from: 'https://api.example.com', to: expectedAppDomain(app.id, 5) },
-                ]))
+                await waitFor(async () => {
+                    appData = await B2BApp.getOne(support, { id: app.id })
+                    expect(appData.domains.mapping).toHaveLength(5)
+                    expect(appData.domains.mapping).toEqual(expect.arrayContaining([
+                        { from: 'https://main.example.com', to: expectedAppDomain(app.id, 1) },
+                        { from: 'https://app1.example.com', to: expectedAppDomain(app.id, 2) },
+                        { from: 'https://app2.example.com', to: expectedAppDomain(app.id, 3) },
+                        { from: 'https://cdn.example.com', to: expectedAppDomain(app.id, 4) },
+                        { from: 'https://api.example.com', to: expectedAppDomain(app.id, 5) },
+                    ]))
+                })
 
                 // Step 5: Remove one redirect URI - expect additional domains to shift to 3-4
                 await updateTestOidcClient(support, oidcClient.id, {
@@ -329,37 +341,43 @@ describe('B2BApp', () => {
                         redirect_uris: ['https://app1.example.com/callback'],
                     },
                 })
-                appData = await B2BApp.getOne(support, { id: app.id })
-                expect(appData.domains.mapping).toHaveLength(4)
-                expect(appData.domains.mapping).toEqual(expect.arrayContaining([
-                    { from: 'https://main.example.com', to: expectedAppDomain(app.id, 1) },
-                    { from: 'https://app1.example.com', to: expectedAppDomain(app.id, 2) },
-                    { from: 'https://cdn.example.com', to: expectedAppDomain(app.id, 3) },
-                    { from: 'https://api.example.com', to: expectedAppDomain(app.id, 4) },
-                ]))
+                await waitFor(async () => {
+                    appData = await B2BApp.getOne(support, { id: app.id })
+                    expect(appData.domains.mapping).toHaveLength(4)
+                    expect(appData.domains.mapping).toEqual(expect.arrayContaining([
+                        { from: 'https://main.example.com', to: expectedAppDomain(app.id, 1) },
+                        { from: 'https://app1.example.com', to: expectedAppDomain(app.id, 2) },
+                        { from: 'https://cdn.example.com', to: expectedAppDomain(app.id, 3) },
+                        { from: 'https://api.example.com', to: expectedAppDomain(app.id, 4) },
+                    ]))
+                })
 
                 // Step 6: Change appUrl to same domain as remaining redirect_uri - expect index 1 to disappear
                 await updateTestB2BApp(support, app.id, {
                     appUrl: 'https://app1.example.com/main',
                 })
-                appData = await B2BApp.getOne(support, { id: app.id })
-                expect(appData.domains.mapping).toHaveLength(3)
-                expect(appData.domains.mapping).toEqual(expect.arrayContaining([
-                    { from: 'https://app1.example.com', to: expectedAppDomain(app.id, 2) },
-                    { from: 'https://cdn.example.com', to: expectedAppDomain(app.id, 3) },
-                    { from: 'https://api.example.com', to: expectedAppDomain(app.id, 4) },
-                ]))
+                await waitFor(async () => {
+                    appData = await B2BApp.getOne(support, { id: app.id })
+                    expect(appData.domains.mapping).toHaveLength(3)
+                    expect(appData.domains.mapping).toEqual(expect.arrayContaining([
+                        { from: 'https://app1.example.com', to: expectedAppDomain(app.id, 2) },
+                        { from: 'https://cdn.example.com', to: expectedAppDomain(app.id, 3) },
+                        { from: 'https://api.example.com', to: expectedAppDomain(app.id, 4) },
+                    ]))
+                })
 
                 // Step 7: Change one additional domain to same as redirect uri - expect remaining to take its place
                 await updateTestB2BApp(support, app.id, {
                     additionalDomains: ['https://app1.example.com', 'https://api.example.com'],
                 })
-                appData = await B2BApp.getOne(support, { id: app.id })
-                expect(appData.domains.mapping).toHaveLength(2)
-                expect(appData.domains.mapping).toEqual(expect.arrayContaining([
-                    { from: 'https://app1.example.com', to: expectedAppDomain(app.id, 2) },
-                    { from: 'https://api.example.com', to: expectedAppDomain(app.id, 3) },
-                ]))
+                await waitFor(async () => {
+                    appData = await B2BApp.getOne(support, { id: app.id })
+                    expect(appData.domains.mapping).toHaveLength(2)
+                    expect(appData.domains.mapping).toEqual(expect.arrayContaining([
+                        { from: 'https://app1.example.com', to: expectedAppDomain(app.id, 2) },
+                        { from: 'https://api.example.com', to: expectedAppDomain(app.id, 3) },
+                    ]))
+                })
             })
 
             test('should handle duplicate domains correctly', async () => {

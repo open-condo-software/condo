@@ -8,6 +8,7 @@ const {
     expectToThrowAuthenticationErrorToObjects,
     expectToThrowAccessDeniedErrorToObj,
     expectToThrowValidationFailureError,
+    waitFor,
 } = require('@open-condo/keystone/test.utils')
 
 const {
@@ -27,6 +28,18 @@ const {
     updateTestTicketOrganizationSetting,
 } = require('@condo/domains/ticket/utils/testSchema')
 const { makeClientWithNewRegisteredAndLoggedInUser, makeClientWithSupportUser } = require('@condo/domains/user/utils/testSchema')
+
+// Reads can hit a replica with lag right after the setting was auto-created
+// with the organization: poll until it is visible
+const getTestTicketOrganizationSetting = async (client, where) => {
+    let setting
+    await waitFor(async () => {
+        const settings = await TicketOrganizationSetting.getAll(client, where)
+        expect(settings).not.toHaveLength(0)
+        setting = settings[0]
+    })
+    return setting
+}
 
 describe('TicketOrganizationSetting', () => {
     describe('CRUD', () => {
@@ -50,7 +63,7 @@ describe('TicketOrganizationSetting', () => {
                     const [role] = await createTestOrganizationEmployeeRole(admin, organization)
                     await createTestOrganizationEmployee(admin, organization, userClient.user, role)
 
-                    const [setting] = await TicketOrganizationSetting.getAll(admin,  {
+                    const setting = await getTestTicketOrganizationSetting(admin,  {
                         organization: { id: organization.id },
                     })
 
@@ -65,7 +78,7 @@ describe('TicketOrganizationSetting', () => {
                     const [role] = await createTestOrganizationEmployeeRole(admin, organization)
                     await createTestOrganizationEmployee(admin, organization, userClient.user, role)
 
-                    const [setting] = await TicketOrganizationSetting.getAll(admin,  {
+                    const setting = await getTestTicketOrganizationSetting(admin,  {
                         organization: { id: organization.id },
                     })
 
@@ -84,7 +97,7 @@ describe('TicketOrganizationSetting', () => {
                     const [role] = await createTestOrganizationEmployeeRole(admin, organization)
                     await createTestOrganizationEmployee(admin, organization, userClient.user, role)
 
-                    const [setting] = await TicketOrganizationSetting.getAll(userClient,  {
+                    const setting = await getTestTicketOrganizationSetting(userClient,  {
                         organization: { id: organization.id },
                     })
 
@@ -112,7 +125,7 @@ describe('TicketOrganizationSetting', () => {
                     const userClient = await makeClientWithNewRegisteredAndLoggedInUser()
                     const [organization] = await registerNewOrganization(admin)
 
-                    const [setting] = await TicketOrganizationSetting.getAll(admin,  {
+                    const setting = await getTestTicketOrganizationSetting(admin,  {
                         organization: { id: organization.id },
                     })
 
@@ -125,7 +138,7 @@ describe('TicketOrganizationSetting', () => {
                     const userClient = await makeClientWithNewRegisteredAndLoggedInUser()
                     const [organization] = await registerNewOrganization(admin)
 
-                    const [setting] = await TicketOrganizationSetting.getAll(admin,  {
+                    const setting = await getTestTicketOrganizationSetting(admin,  {
                         organization: { id: organization.id },
                     })
 
@@ -162,7 +175,7 @@ describe('TicketOrganizationSetting', () => {
                 const admin = await makeLoggedInAdminClient()
                 const [organization] = await registerNewOrganization(admin)
 
-                const [setting] = await TicketOrganizationSetting.getAll(admin,  {
+                const setting = await getTestTicketOrganizationSetting(admin,  {
                     organization: { id: organization.id },
                 })
 
@@ -174,7 +187,7 @@ describe('TicketOrganizationSetting', () => {
                 const admin = await makeLoggedInAdminClient()
                 const [organization] = await registerNewOrganization(admin)
 
-                const [setting] = await TicketOrganizationSetting.getAll(admin,  {
+                const setting = await getTestTicketOrganizationSetting(admin,  {
                     organization: { id: organization.id },
                 })
 
@@ -190,7 +203,7 @@ describe('TicketOrganizationSetting', () => {
                 const admin = await makeLoggedInAdminClient()
                 const [organization] = await registerNewOrganization(admin)
 
-                const [setting] = await TicketOrganizationSetting.getAll(admin,  {
+                const setting = await getTestTicketOrganizationSetting(admin,  {
                     organization: { id: organization.id },
                 })
 
@@ -218,7 +231,7 @@ describe('TicketOrganizationSetting', () => {
                 const support = await makeClientWithSupportUser()
                 const [organization] = await registerNewOrganization(support)
 
-                const [setting] = await TicketOrganizationSetting.getAll(support,  {
+                const setting = await getTestTicketOrganizationSetting(support,  {
                     organization: { id: organization.id },
                 })
 
@@ -230,7 +243,7 @@ describe('TicketOrganizationSetting', () => {
                 const support = await makeClientWithSupportUser()
                 const [organization] = await registerNewOrganization(support)
 
-                const [setting] = await TicketOrganizationSetting.getAll(support,  {
+                const setting = await getTestTicketOrganizationSetting(support,  {
                     organization: { id: organization.id },
                 })
 
@@ -246,7 +259,7 @@ describe('TicketOrganizationSetting', () => {
                 const support = await makeClientWithSupportUser()
                 const [organization] = await registerNewOrganization(support)
 
-                const [setting] = await TicketOrganizationSetting.getAll(support,  {
+                const setting = await getTestTicketOrganizationSetting(support,  {
                     organization: { id: organization.id },
                 })
 
@@ -275,7 +288,7 @@ describe('TicketOrganizationSetting', () => {
                 const anonymousClient = await makeClient()
                 const [organization] = await registerNewOrganization(admin)
 
-                const [setting] = await TicketOrganizationSetting.getAll(admin,  {
+                const setting = await getTestTicketOrganizationSetting(admin,  {
                     organization: { id: organization.id },
                 })
 
@@ -288,7 +301,7 @@ describe('TicketOrganizationSetting', () => {
                 const anonymousClient = await makeClient()
                 const [organization] = await registerNewOrganization(admin)
 
-                const [setting] = await TicketOrganizationSetting.getAll(admin,  {
+                const setting = await getTestTicketOrganizationSetting(admin,  {
                     organization: { id: organization.id },
                 })
 
@@ -314,7 +327,7 @@ describe('TicketOrganizationSetting', () => {
         test.each(cases)(`value of the %p field must be between values from ${MIN_TICKET_DEADLINE_DURATION} to ${MAX_TICKET_DEADLINE_DURATION} inclusive`, async (fieldPath) => {
             const admin = await makeLoggedInAdminClient()
             const [organization] = await registerNewOrganization(admin)
-            const [setting] = await TicketOrganizationSetting.getAll(admin,  {
+            const setting = await getTestTicketOrganizationSetting(admin,  {
                 organization: { id: organization.id },
             })
 
@@ -338,7 +351,7 @@ describe('TicketOrganizationSetting', () => {
             test.each(cases)('should validate value "P1D"', async (fieldPath) => {
                 const admin = await makeLoggedInAdminClient()
                 const [organization] = await registerNewOrganization(admin)
-                const [setting] = await TicketOrganizationSetting.getAll(admin,  {
+                const setting = await getTestTicketOrganizationSetting(admin,  {
                     organization: { id: organization.id },
                 })
 
@@ -355,7 +368,7 @@ describe('TicketOrganizationSetting', () => {
             test.each(cases)('should invalidate value "P1Dinvalidate"', async (fieldPath) => {
                 const admin = await makeLoggedInAdminClient()
                 const [organization] = await registerNewOrganization(admin)
-                const [setting] = await TicketOrganizationSetting.getAll(admin,  {
+                const setting = await getTestTicketOrganizationSetting(admin,  {
                     organization: { id: organization.id },
                 })
 
@@ -373,7 +386,7 @@ describe('TicketOrganizationSetting', () => {
         test('should not cam create with duplicate organization',  async () => {
             const admin = await makeLoggedInAdminClient()
             const [organization] = await registerNewOrganization(admin)
-            const [setting] = await TicketOrganizationSetting.getAll(admin,  {
+            const setting = await getTestTicketOrganizationSetting(admin,  {
                 organization: { id: organization.id },
             })
 

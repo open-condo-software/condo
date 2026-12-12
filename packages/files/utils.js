@@ -14,6 +14,7 @@ const {
 const { FileRecord } = require('@open-condo/files/schema/utils/serverSchema')
 const { GQLError } = require('@open-condo/keystone/errors')
 const FileAdapter = require('@open-condo/keystone/fileAdapter/fileAdapter')
+const { graphqlCtx } = require('@open-condo/keystone/KSv5v6/utils/graphqlCtx')
 const { getKVClient } = require('@open-condo/keystone/kv')
 const { getLogger } = require('@open-condo/keystone/logging')
 const { generateUUIDv4 } = require('@open-condo/miniapp-utils')
@@ -600,7 +601,14 @@ function fileShareHandler ({ keystone, appClients }) {
  * @param {object} [req] - optional express request, passed to GQLError for logging
  * @returns {Promise<{ signature: string }>} - public signature with full file meta
  */
-async function processFileAttach ({ keystone, appClients, payload, userId, req }) {
+async function processFileAttach (args) {
+    // Attaching a file mutates FileRecord and usually runs right after the file was uploaded
+    // to the writable database: mark the context as mutation so its SELECTs are routed
+    // to the writable pool and are not affected by a replication lag
+    return graphqlCtx.run({ gqlOperationType: 'mutation', gqlOperationName: 'fileAttach' }, () => _processFileAttach(args))
+}
+
+async function _processFileAttach ({ keystone, appClients, payload, userId, req }) {
     const { modelName, itemId, signature, fileClientId, dv, sender } = payload
 
     const appClient = appClients?.[fileClientId]

@@ -280,7 +280,7 @@ class CustomFile extends FileWithUTF8Name.implementation {
                 if (attachResult?.errors && attachResult?.errors?.length > 0) {
                     throw new GQLError({
                         message: attachResult.errors[0].message,
-                        code: res.statusCode,
+                        code: res.status,
                         type: attachResult.errors[0].extensions.type,
                     }, context)
                 }
