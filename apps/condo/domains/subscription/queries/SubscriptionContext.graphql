@@ -304,6 +304,7 @@ query getOrganizationUnpaidSubscriptions($organizationId: ID!) {
         }
         subscriptionPlanPricingRule {
             id
+            codeName
             price
             currencyCode
         }
@@ -313,6 +314,12 @@ query getOrganizationUnpaidSubscriptions($organizationId: ID!) {
         renewalCancelledAt
         invoice {
             id
+            number
+            toPay
+            currencyCode
+            publishedAt
+            createdAt
+            rows { name count toPay currencyCode measure isMin }
         }
         frozenPaymentInfo {
             paymentMethod { paymentSystem cardNumber }

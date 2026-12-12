@@ -1,9 +1,7 @@
-import { useRequestSubscriptionInvoiceMutation } from '@app/condo/gql'
 import { notification } from 'antd'
 import { useRouter } from 'next/router'
 import React, { useCallback, useMemo, useState } from 'react'
 
-import { getClientSideSenderInfo } from '@open-condo/miniapp-utils/helpers/sender'
 import { useIntl } from '@open-condo/next/intl'
 import { Button, Dropdown, Typography } from '@open-condo/ui'
 
@@ -83,9 +81,9 @@ export const useSubscriptionCheckout = ({
 
     const purchase = useCallback(async ({ paymentType }: { paymentType: PaymentType }) => {
         const priceIds = upsellPriceIds.length > 0 ? upsellPriceIds : cartPriceIds
-        if (priceIds.length === 0) return
+        if (priceIds.length === 0) return { isSuccessfully: false, result: null }
 
-        await registerSubscriptionBundle({
+        const result = await registerSubscriptionBundle({
             priceIds,
             isTrial: false,
             planName: selectedPlanCard?.planInfo?.plan?.name ?? '',
@@ -96,31 +94,12 @@ export const useSubscriptionCheckout = ({
         clearSelection()
         setUpsellPlanId(null)
         await refetchSubscriptions()
+
+        return result
     }, [upsellPriceIds, cartPriceIds, registerSubscriptionBundle, selectedPlanCard, isPlanInCart, clearSelection, refetchSubscriptions])
 
-    const [requestSubscriptionInvoice] = useRequestSubscriptionInvoiceMutation()
-
-    /**
-     * An invoice still waiting for its payment is only sent once more, nothing new is registered and the deadline stays.
-     * An expired one is replaced: the same plan or features are registered again and get a fresh invoice
-     */
+    /** An expired invoice is replaced: the same plan or features are registered again and get a fresh invoice */
     const handleInvoiceAction = useCallback(async (alert: PlanAlert) => {
-        if (alert.type === 'invoicePending') {
-            try {
-                await requestSubscriptionInvoice({
-                    variables: {
-                        data: { dv: 1, sender: getClientSideSenderInfo(), subscriptionContexts: alert.contextIds.map(id => ({ id })) },
-                    },
-                })
-                notification.success({ message: intl.formatMessage({ id: 'subscription.planCard.alert.invoicePending.requested' }), duration: 5 })
-            } catch (error) {
-                // The server already localizes rate-limit and similar errors into extensions.messageForUser - error.message stays in English
-                const description = error?.graphQLErrors?.[0]?.extensions?.messageForUser || error?.message
-                notification.error({ message: intl.formatMessage({ id: 'subscription.activation.errorTitle' }), description, duration: 5 })
-            }
-            return
-        }
-
         await registerSubscriptionBundle({
             priceIds: alert.priceIds,
             isTrial: false,
@@ -129,9 +108,9 @@ export const useSubscriptionCheckout = ({
             includesServicePlan: alert.scope === 'plan' || alert.scope === 'bundle',
         })
         await refetchSubscriptions()
-    }, [requestSubscriptionInvoice, intl, registerSubscriptionBundle, refetchSubscriptions])
+    }, [registerSubscriptionBundle, refetchSubscriptions])
 
-    const { PaymentModal, openModal: openPaymentModal } = useSubscriptionPaymentModal({
+    const { PaymentModal, InvoiceModal, openModal: openPaymentModal } = useSubscriptionPaymentModal({
         registerSubscriptionContext: purchase,
         activateLoading,
     })
@@ -204,7 +183,7 @@ export const useSubscriptionCheckout = ({
             ? Number(selectedPlanCard?.planInfo?.plan?.trialDays ?? 0)
             : Math.min(...selectedRows.map(row => Number(row.featurePlan?.trialDays ?? 0)))
 
-        const isRegistered = await registerSubscriptionBundle({
+        const { isSuccessfully: isRegistered } = await registerSubscriptionBundle({
             priceIds: cartPriceIds,
             isTrial: true,
             planName: isPlanInCart
@@ -230,7 +209,7 @@ export const useSubscriptionCheckout = ({
     const handleTryRow = useCallback(async (row: CatalogRow) => {
         if (!row.price?.id) return
 
-        const isRegistered = await registerSubscriptionBundle({
+        const { isSuccessfully: isRegistered } = await registerSubscriptionBundle({
             priceIds: [row.price.id],
             isTrial: true,
             planName: row.label,
@@ -260,6 +239,7 @@ export const useSubscriptionCheckout = ({
         handleCheckoutConfirm,
         handleCheckoutUpsell,
         PaymentModal,
+        InvoiceModal,
         isRemoveOpen,
         openRemove,
         closeRemove,

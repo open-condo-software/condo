@@ -4573,6 +4573,75 @@ export type FindOrganizationsByTinQueryHookResult = ReturnType<typeof useFindOrg
 export type FindOrganizationsByTinLazyQueryHookResult = ReturnType<typeof useFindOrganizationsByTinLazyQuery>;
 export type FindOrganizationsByTinSuspenseQueryHookResult = ReturnType<typeof useFindOrganizationsByTinSuspenseQuery>;
 export type FindOrganizationsByTinQueryResult = Apollo.QueryResult<Types.FindOrganizationsByTinQuery, Types.FindOrganizationsByTinQueryVariables>;
+export const GetOrganizationDetailsDocument = gql`
+    query getOrganizationDetails($data: GetOrganizationDetailsInput!) {
+  result: getOrganizationDetails(data: $data) {
+    organization {
+      id
+      name
+    }
+    extraOrganizationDetails {
+      name
+      tin
+      iec
+      legalAddress
+      legalAddressMeta {
+        value
+        data {
+          postal_code
+          region_with_type
+          area_with_type
+          city_with_type
+          settlement_with_type
+          street_with_type
+          house_type
+          house
+          block_type
+          block
+          flat_type
+          flat
+        }
+      }
+    }
+  }
+}
+    `;
+
+/**
+ * __useGetOrganizationDetailsQuery__
+ *
+ * To run a query within a React component, call `useGetOrganizationDetailsQuery` and pass it any options that fit your needs.
+ * When your component renders, `useGetOrganizationDetailsQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useGetOrganizationDetailsQuery({
+ *   variables: {
+ *      data: // value for 'data'
+ *   },
+ * });
+ */
+export function useGetOrganizationDetailsQuery(baseOptions: Apollo.QueryHookOptions<Types.GetOrganizationDetailsQuery, Types.GetOrganizationDetailsQueryVariables> & ({ variables: Types.GetOrganizationDetailsQueryVariables; skip?: boolean; } | { skip: boolean; }) ) {
+        const options = {...defaultOptions, ...baseOptions}
+        return Apollo.useQuery<Types.GetOrganizationDetailsQuery, Types.GetOrganizationDetailsQueryVariables>(GetOrganizationDetailsDocument, options);
+      }
+export function useGetOrganizationDetailsLazyQuery(baseOptions?: Apollo.LazyQueryHookOptions<Types.GetOrganizationDetailsQuery, Types.GetOrganizationDetailsQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return Apollo.useLazyQuery<Types.GetOrganizationDetailsQuery, Types.GetOrganizationDetailsQueryVariables>(GetOrganizationDetailsDocument, options);
+        }
+// @ts-ignore
+export function useGetOrganizationDetailsSuspenseQuery(baseOptions?: Apollo.SuspenseQueryHookOptions<Types.GetOrganizationDetailsQuery, Types.GetOrganizationDetailsQueryVariables>): Apollo.UseSuspenseQueryResult<Types.GetOrganizationDetailsQuery, Types.GetOrganizationDetailsQueryVariables>;
+export function useGetOrganizationDetailsSuspenseQuery(baseOptions?: Apollo.SkipToken | Apollo.SuspenseQueryHookOptions<Types.GetOrganizationDetailsQuery, Types.GetOrganizationDetailsQueryVariables>): Apollo.UseSuspenseQueryResult<Types.GetOrganizationDetailsQuery | undefined, Types.GetOrganizationDetailsQueryVariables>;
+export function useGetOrganizationDetailsSuspenseQuery(baseOptions?: Apollo.SkipToken | Apollo.SuspenseQueryHookOptions<Types.GetOrganizationDetailsQuery, Types.GetOrganizationDetailsQueryVariables>) {
+          const options = baseOptions === Apollo.skipToken ? baseOptions : {...defaultOptions, ...baseOptions}
+          return Apollo.useSuspenseQuery<Types.GetOrganizationDetailsQuery, Types.GetOrganizationDetailsQueryVariables>(GetOrganizationDetailsDocument, options);
+        }
+export type GetOrganizationDetailsQueryHookResult = ReturnType<typeof useGetOrganizationDetailsQuery>;
+export type GetOrganizationDetailsLazyQueryHookResult = ReturnType<typeof useGetOrganizationDetailsLazyQuery>;
+export type GetOrganizationDetailsSuspenseQueryHookResult = ReturnType<typeof useGetOrganizationDetailsSuspenseQuery>;
+export type GetOrganizationDetailsQueryResult = Apollo.QueryResult<Types.GetOrganizationDetailsQuery, Types.GetOrganizationDetailsQueryVariables>;
 export const GetActiveOrganizationEmployeeDocument = gql`
     query getActiveOrganizationEmployee($userId: ID!, $employeeId: ID) {
   employees: allOrganizationEmployees(
@@ -6373,10 +6442,39 @@ export const RegisterSubscriptionContextsDocument = gql`
       endAt
       isTrial
       status
+      subscriptionPlan {
+        id
+        planType
+      }
+      subscriptionPlanPricingRule {
+        id
+        codeName
+      }
     }
     directPaymentUrl
     multiPayment {
       id
+    }
+    invoice {
+      id
+      number
+      type
+      toPay
+      rows {
+        name
+        toPay
+        count
+        isMin
+        currencyCode
+        measure
+      }
+      status
+      paymentType
+      publishedAt
+      paidAt
+      canceledAt
+      createdAt
+      currencyCode
     }
   }
 }
@@ -7121,6 +7219,7 @@ export const GetOrganizationUnpaidSubscriptionsDocument = gql`
     }
     subscriptionPlanPricingRule {
       id
+      codeName
       price
       currencyCode
     }
@@ -7130,6 +7229,19 @@ export const GetOrganizationUnpaidSubscriptionsDocument = gql`
     renewalCancelledAt
     invoice {
       id
+      number
+      toPay
+      currencyCode
+      publishedAt
+      createdAt
+      rows {
+        name
+        count
+        toPay
+        currencyCode
+        measure
+        isMin
+      }
     }
     frozenPaymentInfo {
       paymentMethod {

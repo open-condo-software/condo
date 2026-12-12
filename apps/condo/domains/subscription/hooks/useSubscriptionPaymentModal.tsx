@@ -7,17 +7,21 @@ import { Button, Card, Checkbox, Modal, Typography } from '@open-condo/ui'
 
 import { useLayoutContext } from '@condo/domains/common/components/LayoutContext'
 import { UI_HIDE_PAID_FEATURES } from '@condo/domains/common/constants/featureflags'
+import { SubscriptionInvoiceModal } from '@condo/domains/subscription/components/SubscriptionInvoiceModal/SubscriptionInvoiceModal'
+
+import type { RegisterSubscriptionBundleReturnType } from './useActivateSubscriptions'
 
 
 export type PaymentType = 'card' | 'invoice'
 
 interface UseSubscriptionPaymentModalProps {
-    registerSubscriptionContext: (params: { paymentType: PaymentType }) => Promise<void> | void
+    registerSubscriptionContext: (params: { paymentType: PaymentType }) => RegisterSubscriptionBundleReturnType
     activateLoading: boolean
 }
 
 interface UseSubscriptionPaymentModalReturn {
     PaymentModal: React.ReactNode
+    InvoiceModal: React.ReactNode
     openModal: () => void
     closeModal: () => void
 }
@@ -43,14 +47,21 @@ export const useSubscriptionPaymentModal = ({
     const CardSaveNoticeMessage = intl.formatMessage({ id: 'subscription.paymentModal.cardSaveNotice' })
     const ProceedToPaymentMessage = intl.formatMessage({ id: 'subscription.paymentModal.proceedToPayment' })
     const IssueInvoiceMessage = intl.formatMessage({ id: 'subscription.paymentModal.issueInvoice' })
+    const PayByCardMessage = intl.formatMessage({ id: 'subscription.invoiceModal.payByCard' })
 
     const { breakpoints } = useLayoutContext()
+
+    const [isOpenInvoiceModal, setIsOpenInvoiceModal] = useState<boolean>(false)
+    const [invoice, setInvoice] = useState<Awaited<RegisterSubscriptionBundleReturnType>['result']['invoice'] | null>(null)
+    const [subscriptionContexts, setSubscriptionContexts] = useState<Awaited<RegisterSubscriptionBundleReturnType>['result']['subscriptionContexts'] | null>(null)
 
     const [open, setOpen] = useState<boolean>(false)
     const [selectedMethod, setSelectedMethod] = useState<PaymentType>('card')
 
     const openModal = useCallback(() => {
         if (hidePaidFeatures) return
+        setInvoice(null)
+        setSubscriptionContexts(null)
         setSelectedMethod('card')
         setOpen(true)
     }, [hidePaidFeatures])
@@ -74,9 +85,36 @@ export const useSubscriptionPaymentModal = ({
     }, [registerSubscriptionContext, closeModal])
 
     const handleIssueInvoice = useCallback(async () => {
-        await registerSubscriptionContext({ paymentType: 'invoice' })
-        closeModal()
-    }, [registerSubscriptionContext, closeModal])
+        // The bundle is already registered and the cart is consumed, so just reopen the issued invoice instead of registering a duplicate
+        if (invoice) {
+            setIsOpenInvoiceModal(true)
+            closeModal()
+            return
+        }
+
+        const { isSuccessfully, result } = await registerSubscriptionContext({ paymentType: 'invoice' })
+        const invoiceData = result?.invoice || null
+        const contextsData = result?.subscriptionContexts ?? []
+        if (isSuccessfully && invoiceData) {
+            setIsOpenInvoiceModal(true)
+            setInvoice(invoiceData)
+            setSubscriptionContexts(contextsData)
+            closeModal()
+        }
+    }, [registerSubscriptionContext, closeModal, invoice, setIsOpenInvoiceModal])
+
+    const closeInvoiceModal = useCallback(() => {
+        setIsOpenInvoiceModal(false)
+        setInvoice(null)
+        setSubscriptionContexts(null)
+    }, [])
+
+    const handlePayByCard = useCallback(() => {
+        // Keep the issued invoice so returning to the invoice option reopens it instead of registering a new one
+        setIsOpenInvoiceModal(false)
+        setSelectedMethod('card')
+        setOpen(true)
+    }, [])
 
     const PaymentModal = useMemo(() => {
         if (hidePaidFeatures) return null
@@ -244,8 +282,34 @@ export const useSubscriptionPaymentModal = ({
         handleIssueInvoice,
     ])
 
+    const InvoiceModal = useMemo(() => {
+        if (!invoice) return null
+
+        return (
+            <SubscriptionInvoiceModal
+                open={isOpenInvoiceModal}
+                invoice={invoice}
+                subscriptionContexts={subscriptionContexts}
+                onCancel={() => {
+                    closeInvoiceModal()
+                    closeModal()
+                }}
+                actions={[
+                    <Button
+                        key='payByCard'
+                        type='secondary'
+                        onClick={handlePayByCard}
+                    >
+                        {PayByCardMessage}
+                    </Button>,
+                ]}
+            />
+        )
+    }, [invoice, isOpenInvoiceModal, subscriptionContexts, closeInvoiceModal, closeModal, handlePayByCard, PayByCardMessage])
+
     return {
         PaymentModal,
+        InvoiceModal,
         openModal,
         closeModal,
     }

@@ -11,7 +11,7 @@ const { generateGqlQueries } = require('@open-condo/codegen/generate.gql')
 const SUBSCRIPTION_PLAN_FIELDS = '{ name description organizationType trialDays properties analytics news marketplace support ai enabledB2BApps enabledB2CApps customization pdfReceipts isHidden priority canBePromoted id dv sender { dv fingerprint } v }'
 const SubscriptionPlan = generateGqlQueries('SubscriptionPlan', SUBSCRIPTION_PLAN_FIELDS)
 
-const SUBSCRIPTION_PLAN_PRICING_RULE_FIELDS = '{ name description subscriptionPlan { id } period conditions price currencyCode priority isHidden id dv sender { dv fingerprint } v }'
+const SUBSCRIPTION_PLAN_PRICING_RULE_FIELDS = '{ name codeName description subscriptionPlan { id } period conditions price currencyCode priority isHidden id dv sender { dv fingerprint } v }'
 const SubscriptionPlanPricingRule = generateGqlQueries('SubscriptionPlanPricingRule', SUBSCRIPTION_PLAN_PRICING_RULE_FIELDS)
 
 const SUBSCRIPTION_CONTEXT_FIELDS = '{ organization { id } subscriptionPlan { id priority } subscriptionPlanPricingRule { id } invoice { id } startAt endAt isTrial status bindingId renewalCancelledAt frozenPaymentInfo { paymentMethod { bindingId paymentSystem cardNumber expiration bankName bankCountryCode } invoice { id rows { name count price toPay } toPay } pricingRuleId multiPaymentId paymentType } deletedAt id dv sender { dv fingerprint } v }'
@@ -33,7 +33,7 @@ const GET_AVAILABLE_SUBSCRIPTION_PLANS_QUERY = gql`
 
 const REGISTER_SUBSCRIPTION_CONTEXTS_MUTATION = gql`
     mutation registerSubscriptionContexts ($data: RegisterSubscriptionContextsInput!) {
-        result: registerSubscriptionContexts(data: $data) { subscriptionContexts { id organization { id } subscriptionPlan { id } subscriptionPlanPricingRule { id } invoice { id toPay currencyCode rows { name count toPay } } startAt endAt isTrial status } directPaymentUrl multiPayment { id } }
+        result: registerSubscriptionContexts(data: $data) { subscriptionContexts { id organization { id } subscriptionPlan { id } subscriptionPlanPricingRule { id } invoice { id toPay currencyCode rows { name count toPay } } startAt endAt isTrial status } directPaymentUrl multiPayment { id } invoice { id status } }
     }
 `
 

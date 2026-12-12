@@ -711,6 +711,13 @@ export type FindOrganizationsByTinQueryVariables = Types.Exact<{
 
 export type FindOrganizationsByTinQuery = { __typename?: 'Query', data?: { __typename?: 'FindOrganizationsByTinOutput', organizations: Array<{ __typename?: 'FindOrganizationsByTinOrganizationType', id: string, name: string } | null> } | null };
 
+export type GetOrganizationDetailsQueryVariables = Types.Exact<{
+  data: Types.GetOrganizationDetailsInput;
+}>;
+
+
+export type GetOrganizationDetailsQuery = { __typename?: 'Query', result?: { __typename?: 'GetOrganizationDetailsOutput', organization: { __typename?: 'Organization', id: string, name?: string | null }, extraOrganizationDetails?: { __typename?: 'GetOrganizationExtraDetails', name?: string | null, tin?: string | null, iec?: string | null, legalAddress?: string | null, legalAddressMeta?: { __typename?: 'AddressMetaField', value: string, data: { __typename?: 'AddressMetaDataField', postal_code?: string | null, region_with_type?: string | null, area_with_type?: string | null, city_with_type?: string | null, settlement_with_type?: string | null, street_with_type?: string | null, house_type?: string | null, house?: string | null, block_type?: string | null, block?: string | null, flat_type?: string | null, flat?: string | null } } | null } | null } | null };
+
 export type GetActiveOrganizationEmployeeQueryVariables = Types.Exact<{
   userId: Types.Scalars['ID']['input'];
   employeeId?: Types.InputMaybe<Types.Scalars['ID']['input']>;
@@ -975,7 +982,7 @@ export type RegisterSubscriptionContextsMutationVariables = Types.Exact<{
 }>;
 
 
-export type RegisterSubscriptionContextsMutation = { __typename?: 'Mutation', result?: { __typename?: 'RegisterSubscriptionContextsOutput', directPaymentUrl?: string | null, subscriptionContexts: Array<{ __typename?: 'SubscriptionContext', id: string, startAt?: string | null, endAt?: string | null, isTrial?: boolean | null, status?: Types.SubscriptionContextStatusType | null }>, multiPayment?: { __typename?: 'MultiPayment', id: string } | null } | null };
+export type RegisterSubscriptionContextsMutation = { __typename?: 'Mutation', result?: { __typename?: 'RegisterSubscriptionContextsOutput', directPaymentUrl?: string | null, subscriptionContexts: Array<{ __typename?: 'SubscriptionContext', id: string, startAt?: string | null, endAt?: string | null, isTrial?: boolean | null, status?: Types.SubscriptionContextStatusType | null, subscriptionPlan?: { __typename?: 'SubscriptionPlan', id: string, planType?: Types.SubscriptionPlanPlanTypeType | null } | null, subscriptionPlanPricingRule?: { __typename?: 'SubscriptionPlanPricingRule', id: string, codeName?: string | null } | null }>, multiPayment?: { __typename?: 'MultiPayment', id: string } | null, invoice?: { __typename?: 'Invoice', id: string, number?: number | null, type?: Types.InvoiceTypeType | null, toPay?: string | null, status?: Types.InvoiceStatusType | null, paymentType?: Types.InvoicePaymentTypeType | null, publishedAt?: string | null, paidAt?: string | null, canceledAt?: string | null, createdAt?: string | null, currencyCode?: string | null, rows: Array<{ __typename?: 'InvoiceRowSchemaField', name: string, toPay: string, count: number, isMin: boolean, currencyCode?: string | null, measure?: string | null }> } | null } | null };
 
 export type GetSubscriptionB2BAppsQueryVariables = Types.Exact<{
   ids: Array<Types.Scalars['ID']['input']> | Types.Scalars['ID']['input'];
@@ -1056,7 +1063,7 @@ export type GetOrganizationUnpaidSubscriptionsQueryVariables = Types.Exact<{
 }>;
 
 
-export type GetOrganizationUnpaidSubscriptionsQuery = { __typename?: 'Query', unpaidSubscriptions?: Array<{ __typename?: 'SubscriptionContext', id: string, status?: Types.SubscriptionContextStatusType | null, createdAt?: string | null, endAt?: string | null, renewalCancelledAt?: string | null, subscriptionPlan?: { __typename?: 'SubscriptionPlan', id: string, name?: string | null, planType?: Types.SubscriptionPlanPlanTypeType | null } | null, subscriptionPlanPricingRule?: { __typename?: 'SubscriptionPlanPricingRule', id: string, price?: string | null, currencyCode?: Types.SubscriptionPlanPricingRuleCurrencyCodeType | null } | null, invoice?: { __typename?: 'Invoice', id: string } | null, frozenPaymentInfo?: { __typename?: 'FrozenPaymentInfo', paymentType?: string | null, paymentMethod?: { __typename?: 'PaymentMethod', paymentSystem: string, cardNumber: string } | null } | null } | null> | null };
+export type GetOrganizationUnpaidSubscriptionsQuery = { __typename?: 'Query', unpaidSubscriptions?: Array<{ __typename?: 'SubscriptionContext', id: string, status?: Types.SubscriptionContextStatusType | null, createdAt?: string | null, endAt?: string | null, renewalCancelledAt?: string | null, subscriptionPlan?: { __typename?: 'SubscriptionPlan', id: string, name?: string | null, planType?: Types.SubscriptionPlanPlanTypeType | null } | null, subscriptionPlanPricingRule?: { __typename?: 'SubscriptionPlanPricingRule', id: string, codeName?: string | null, price?: string | null, currencyCode?: Types.SubscriptionPlanPricingRuleCurrencyCodeType | null } | null, invoice?: { __typename?: 'Invoice', id: string, number?: number | null, toPay?: string | null, currencyCode?: string | null, publishedAt?: string | null, createdAt?: string | null, rows: Array<{ __typename?: 'InvoiceRowSchemaField', name: string, count: number, toPay: string, currencyCode?: string | null, measure?: string | null, isMin: boolean }> } | null, frozenPaymentInfo?: { __typename?: 'FrozenPaymentInfo', paymentType?: string | null, paymentMethod?: { __typename?: 'PaymentMethod', paymentSystem: string, cardNumber: string } | null } | null } | null> | null };
 
 export type CancelSubscriptionRenewalMutationVariables = Types.Exact<{
   data: Types.CancelSubscriptionRenewalInput;

@@ -46,18 +46,18 @@ import type { IntlShape } from 'react-intl'
 
 const PLAN_CARD_EMOJIS = ['🏠', '🏁', '💼', '👑']
 
-type RowPayment = Pick<OutstandingPayment<UnpaidSubscriptionContext>, 'type' | 'daysLeft'>
+type RowPayment = Pick<OutstandingPayment<UnpaidSubscriptionContext>, 'type'>
 
 /** An option waiting for its payment says so in its own row, the plan card keeps the plan's status */
 const buildPaymentBadge = (payment: RowPayment, intl: IntlShape): RowBadge | null => {
     switch (payment.type) {
         case 'invoicePending':
             return {
-                text: intl.formatMessage({ id: 'subscription.planCard.badge.invoicePending' }, { days: payment.daysLeft }),
+                text: intl.formatMessage({ id: 'subscription.planCard.badge.invoicePending' }),
                 bgColor: colors.orange[5],
             }
         case 'invoiceExpired':
-            return { text: intl.formatMessage({ id: 'subscription.planCard.badge.invoiceExpired' }), bgColor: colors.red[5] }
+            return null
         case 'cardFailed':
             return { text: intl.formatMessage({ id: 'subscription.planCard.badge.cardFailed' }), bgColor: colors.red[5] }
         default:
@@ -362,7 +362,7 @@ export const SubscriptionSettingsContent: React.FC = () => {
     const paymentByFeaturePlanId = useMemo(() => new Map(
         outstandingPayments
             .filter(({ context }) => context.subscriptionPlan?.planType === 'feature')
-            .map(({ context, type, daysLeft }) => [context.subscriptionPlan.id, { type, daysLeft }] as const)
+            .map(({ context, type }) => [context.subscriptionPlan.id, { type }] as const)
     ), [outstandingPayments])
 
     const getRowBadge = useCallback(
@@ -385,6 +385,7 @@ export const SubscriptionSettingsContent: React.FC = () => {
         handleCheckoutConfirm,
         handleCheckoutUpsell,
         PaymentModal,
+        InvoiceModal,
         isRemoveOpen,
         openRemove,
         closeRemove,
@@ -437,6 +438,7 @@ export const SubscriptionSettingsContent: React.FC = () => {
     return (
         <>
             {PaymentModal}
+            {InvoiceModal}
             {PaymentHistoryModal}
             <SubscriptionCheckoutModal
                 open={isCheckoutOpen}

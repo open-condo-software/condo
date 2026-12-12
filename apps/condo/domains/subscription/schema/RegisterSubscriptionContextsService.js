@@ -5,9 +5,12 @@
 const dayjs = require('dayjs')
 const get = require('lodash/get')
 
+const conf = require('@open-condo/config')
 const { GQLError, GQLErrorCode: { BAD_USER_INPUT } } = require('@open-condo/keystone/errors')
 const { getLogger } = require('@open-condo/keystone/logging')
 const { GQLCustomSchema, find, getById } = require('@open-condo/keystone/schema')
+const { extractReqLocale } = require('@open-condo/locales/extractReqLocale')
+const { i18n } = require('@open-condo/locales/loader')
 
 const { registerMultiPayment } = require('@condo/domains/acquiring/utils/serverSchema')
 const { NOT_FOUND } = require('@condo/domains/common/constants/errors')
@@ -134,7 +137,7 @@ const RegisterSubscriptionContextsService = new GQLCustomSchema('RegisterSubscri
         },
         {
             access: true,
-            type: 'type RegisterSubscriptionContextsOutput { subscriptionContexts: [SubscriptionContext!]!, directPaymentUrl: String, multiPayment: MultiPayment }',
+            type: 'type RegisterSubscriptionContextsOutput { subscriptionContexts: [SubscriptionContext!]!, directPaymentUrl: String, multiPayment: MultiPayment, invoice: Invoice }',
         },
     ],
 
@@ -156,6 +159,8 @@ const RegisterSubscriptionContextsService = new GQLCustomSchema('RegisterSubscri
                     paymentType,
                     isTrial,
                 } = data
+
+                const locale = extractReqLocale(context.req) || conf.DEFAULT_LOCALE
 
                 logger.info({ msg: 'Starting subscription registration', data: { organizationId: organizationInput.id, pricingRuleCount: pricingRuleInputs.length, paymentType, isTrial } })
 
@@ -262,7 +267,7 @@ const RegisterSubscriptionContextsService = new GQLCustomSchema('RegisterSubscri
                     }
 
                     const subscriptionContexts = await find('SubscriptionContext', { id_in: subscriptionContextIds, deletedAt: null })
-                    return { subscriptionContexts, directPaymentUrl: null, multiPayment: null }
+                    return { subscriptionContexts, directPaymentUrl: null, multiPayment: null, invoice: null }
                 }
 
                 const isCard = paymentType === SUBSCRIPTION_PAYMENT_TYPE_CARD
@@ -319,12 +324,29 @@ const RegisterSubscriptionContextsService = new GQLCustomSchema('RegisterSubscri
                         type: INVOICE_TYPE_B2B,
                         payerOrganization: { connect: { id: organization.id } },
                         status: INVOICE_STATUS_PUBLISHED,
-                        rows: subscriptions.map(({ rule, plan }) => ({
-                            name: plan.name,
-                            count: 1,
-                            toPay: rule.price,
-                            isMin: false,
-                        })),
+                        rows: subscriptions.map(({ rule, plan }) => {
+                            const { startAt, endAt } = datesByPlanId.get(plan.id)
+                            const formattedStart = dayjs(startAt).format('DD.MM.YYYY')
+                            const formattedEnd = dayjs(endAt).format('DD.MM.YYYY')
+                            const translationKey = plan.planType === SUBSCRIPTION_PLAN_TYPE_SERVICE
+                                ? 'subscription.invoice.row.servicePlanName'
+                                : 'subscription.invoice.row.featurePlanName'
+                            const name = i18n(translationKey, {
+                                locale,
+                                meta: {
+                                    softwareName: i18n('subscription.invoice.softwareName', { locale }),
+                                    planName: plan.name,
+                                    startDate: formattedStart,
+                                    endDate: formattedEnd,
+                                },
+                            })
+                            return {
+                                name,
+                                count: 1,
+                                toPay: rule.price,
+                                isMin: false,
+                            }
+                        }),
                     })
 
                     for (const { rule, plan } of subscriptions) {
@@ -387,7 +409,10 @@ const RegisterSubscriptionContextsService = new GQLCustomSchema('RegisterSubscri
                 const subscriptionContexts = await find('SubscriptionContext', { id_in: subscriptionContextIds, deletedAt: null })
                 logger.info({ msg: 'Registered subscription bundle', data: { organizationId: organization.id, invoiceId: invoice.id, contextCount: subscriptionContexts.length, multiPaymentId: multiPayment?.id || null } })
 
-                return { subscriptionContexts, directPaymentUrl, multiPayment }
+                const actualInvoice = await getById('Invoice', invoice.id)
+                const invoiceToReturn = !actualInvoice.deletedAt ? actualInvoice : null
+
+                return { subscriptionContexts, directPaymentUrl, multiPayment, invoice: invoiceToReturn }
             },
         },
     ],
