@@ -30,9 +30,9 @@ function toString (data) {
 }
 
 const REDACTED_VALUE = '***'
-const SENSITIVE_HEADERS_REGEX = /^(authorization|proxy-authorization)$/i
+const SENSITIVE_HEADERS_REGEX = /^(authorization|proxy-authorization|x-proxy-signature)$/i
 const SENSITIVE_RESPONSE_HEADERS_REGEX = /^set-cookie$/i
-const SENSITIVE_COOKIE_NAMES_REGEX = /^keystone\.sid$/i
+const SENSITIVE_COOKIE_NAMES_REGEX = /^(keystone\.sid|(_session|_interaction|_interaction_resume)(\.legacy)?(\.sig)?)$/i
 
 function redactCookieHeaderValue (cookieValue, sensitiveRegex) {
     if (!cookieValue) return cookieValue
