@@ -29,7 +29,7 @@ class NoFileAdapter {
         throw this.error
     }
 
-    publicUrl () {
+    async publicUrl () {
         throw this.error
     }
 
