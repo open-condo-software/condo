@@ -32,7 +32,9 @@
     "./fileMiddleware": "./fileMiddleware.js",
     "./fileMiddleware.test": "./fileMiddleware.test.js",
     "./utils": "./utils.js",
-    "./utils.test": "./utils.test.js"
+    "./utils.test": "./utils.test.js",
+    "./fileClients": "./fileClients.js",
+    "./fileClients.test": "./fileClients.test.js"
   },
   "dependencies": {
     "@open-condo/config": "workspace:^",
