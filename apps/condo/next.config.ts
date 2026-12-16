@@ -73,11 +73,15 @@ const fileClientId = conf['FILE_CLIENT_ID']
 const RUNTIME_TRANSLATIONS = JSON.parse(conf['RUNTIME_TRANSLATIONS'] || '{}')
 const subscriptionFeatureHelpLinks = JSON.parse(conf['SUBSCRIPTION_FEATURE_HELP_LINKS'] || '{}')
 const subscriptionPayUrl = conf['SUBSCRIPTION_PAY_URL'] || ''
+const invoiceCountryCode = conf['INVOICE_COUNTRY_CODE'] || 'ru'
 const cardIssuerImages = JSON.parse(conf['CARD_ISSUER_IMAGES'] || '{}')
 const hCaptchaSiteKey = conf['HCAPTCHA_CONFIG'] ? { SITE_KEY: hCaptcha['SITE_KEY'] } : {}
 const subscriptionProgressModalConfig = JSON.parse(conf['SUBSCRIPTION_PROGRESS_MODAL_CONFIG'] || '{}')
 const subscriptionComparisonTableUrl = conf['SUBSCRIPTION_COMPARISON_TABLE_URL'] || ''
 const regionMessengerEmployeeBotLink = conf['REGION_MESSENGER_EMPLOYEE_BOT_LINK']
+const closingDocsRequisites = JSON.parse(conf['CLOSING_DOCS_REQUISITES'] || '{}')
+const subscriptionPaymentRequisites = JSON.parse(conf['SUBSCRIPTION_PAYMENT_REQUISITES'] || '{}')
+const subscriptionInvoiceBasis = conf['SUBSCRIPTION_INVOICE_BASIS'] || ''
 
 const nextConfig: NextConfig = {
     transpilePackages: [
@@ -161,11 +165,15 @@ const nextConfig: NextConfig = {
         runtimeTranslations: RUNTIME_TRANSLATIONS,
         subscriptionFeatureHelpLinks,
         subscriptionPayUrl,
+        invoiceCountryCode,
         cardIssuerImages,
         messagingWsUrl,
         subscriptionProgressModalConfig,
         subscriptionComparisonTableUrl,
         regionMessengerEmployeeBotLink,
+        closingDocsRequisites,
+        subscriptionPaymentRequisites,
+        subscriptionInvoiceBasis,
     },
     serverRuntimeConfig: {
         proxyName,

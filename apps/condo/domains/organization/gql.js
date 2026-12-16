@@ -8,6 +8,9 @@ const { gql } = require('graphql-tag')
 
 const { generateGqlQueries } = require('@open-condo/codegen/generate.gql')
 
+const { ADDRESS_META_SUBFIELDS_QUERY_LIST } = require('@condo/domains/property/schema/fields/AddressMetaField')
+
+
 const COMMON_FIELDS = 'id dv sender { dv fingerprint } v deletedAt newId createdBy { id name } updatedBy { id name } createdAt updatedAt'
 
 const ORGANIZATION_SUBSCRIPTION_FIELDS = 'paymentsEndAt metersEndAt ticketsEndAt newsEndAt marketplaceEndAt supportEndAt aiEndAt customizationEndAt propertiesEndAt analyticsEndAt pdfReceiptsEndAt b2bApps { id endAt } b2cApps { id endAt } activeSubscriptionContextId activeSubscriptionEndAt'
@@ -131,6 +134,12 @@ const ACCEPT_OR_REJECT_ORGANIZATION_EMPLOYEE_REQUEST_MUTATION = gql`
     }
 `
 
+const GET_ORGANIZATION_DETAILS_QUERY = gql`
+    query getOrganizationDetails ($data: GetOrganizationDetailsInput!) {
+        result: getOrganizationDetails(data: $data) { organization ${ORGANIZATION_FIELDS} extraOrganizationDetails { name tin iec legalAddress legalAddressKey legalAddressMeta { ${ADDRESS_META_SUBFIELDS_QUERY_LIST} } } }
+    }
+`
+
 /* AUTOGENERATE MARKER <CONST> */
 
 module.exports = {
@@ -157,6 +166,7 @@ module.exports = {
     OrganizationEmployeeRequest,
     SEND_ORGANIZATION_EMPLOYEE_REQUEST_MUTATION,
     ACCEPT_OR_REJECT_ORGANIZATION_EMPLOYEE_REQUEST_MUTATION,
+    GET_ORGANIZATION_DETAILS_QUERY,
 /* AUTOGENERATE MARKER <EXPORTS> */
 }
 
