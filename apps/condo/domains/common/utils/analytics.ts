@@ -132,6 +132,7 @@ export type EventsData = {
     'create_organization': { organizationId: string }
     'ai_assistant_close': { aiSessionId: string }
     'ai_assistant_open_click': Record<string, never>
+    'ai_assistant_auto_open': Record<string, never>
     'ai_assistant_message_send': AiAssistantMessageSendEventData
     'ai_assistant_attachment_upload': AiAssistantAttachmentUploadEventData
     'ai_assistant_reset_history': { aiSessionId: string }
