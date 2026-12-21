@@ -108,7 +108,8 @@ RUN --mount=type=secret,id=TURBO_TOKEN,required=false \
 	&& rm -rf /app/out \
 	&& rm -rf /app/.env \
 	&& rm -rf /app/.config /app/.cache /app/.docker \
-	&& find /app -type d \( -path '*/.next/cache' -o -name '.turbo' \) -prune -exec rm -rf {} + \
+	&& find /app -type d -path '*/.next/cache' -prune -exec rm -rf {} + \
+	&& find /app -type d -name '.turbo' ! -path '/app/.turbo' -prune -exec rm -rf {} + \
 	&& find /app -type f \( -name '*.tsbuildinfo' -o -name '.eslintcache' \) -delete \
 	&& ls -lah /app/
 
