@@ -179,13 +179,18 @@ export const SubscriptionInvoiceModal: React.FC<SubscriptionInvoiceModalProps> =
             : ''
     }, [invoice])
 
+    const invoiceIssueDate = useMemo(() => {
+        const publishedAt = invoice?.publishedAt || invoice?.createdAt
+        return publishedAt ? dayjs(publishedAt).format('DD.MM.YYYY') : ''
+    }, [invoice])
+
     const paymentPurpose = useMemo(() => {
         if (!invoiceNumberWithCodes) return ''
         return intl.formatMessage(
             { id: 'subscription.paymentPurpose.format' },
-            { number: invoiceNumberWithCodes, date: paymentDueDate },
+            { number: invoiceNumberWithCodes, date: invoiceIssueDate },
         )
-    }, [intl, invoiceNumberWithCodes, paymentDueDate])
+    }, [intl, invoiceNumberWithCodes, invoiceIssueDate])
 
     const formattedAmount = useMemo(() => {
         if (!invoice?.toPay) return ''
