@@ -161,6 +161,7 @@ const RegisterSubscriptionContextsService = new GQLCustomSchema('RegisterSubscri
                 } = data
 
                 const locale = extractReqLocale(context.req) || conf.DEFAULT_LOCALE
+                const invoiceCountryCode = conf.INVOICE_COUNTRY_CODE || locale
 
                 logger.info({ msg: 'Starting subscription registration', data: { organizationId: organizationInput.id, pricingRuleCount: pricingRuleInputs.length, paymentType, isTrial } })
 
@@ -332,9 +333,9 @@ const RegisterSubscriptionContextsService = new GQLCustomSchema('RegisterSubscri
                                 ? 'subscription.invoice.row.servicePlanName'
                                 : 'subscription.invoice.row.featurePlanName'
                             const name = i18n(translationKey, {
-                                locale,
+                                locale: invoiceCountryCode,
                                 meta: {
-                                    softwareName: i18n('subscription.invoice.softwareName', { locale }),
+                                    softwareName: i18n('subscription.invoice.softwareName', { locale: invoiceCountryCode }),
                                     planName: plan.name,
                                     startDate: formattedStart,
                                     endDate: formattedEnd,
