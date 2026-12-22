@@ -7,6 +7,7 @@ const { AppleIdRoutes } = require('@condo/domains/user/integration/appleid/route
 const { SberIdRoutes } = require('@condo/domains/user/integration/sberid/routes')
 const { TelegramOauthRoutes } = require('@condo/domains/user/integration/telegram/routes')
 
+const { messengerAuth } = require('./messenger')
 const { PassportAuthRouter } = require('./passport')
 
 
@@ -37,6 +38,8 @@ class UserExternalIdentityMiddleware {
         const telegramOauthRoutes = new TelegramOauthRoutes()
         app.get('/api/tg/auth', telegramOauthRoutes.startAuth.bind(telegramOauthRoutes))
         app.get('/api/tg/auth/callback', telegramOauthRoutes.completeAuth.bind(telegramOauthRoutes))
+
+        app.post('/api/messenger/session', express.json({ limit: '16kb' }), messengerAuth(keystone))
 
         const passportRouter = PassportAuthRouter.init()
         passportRouter.addPassportRoutes(app, keystone)
