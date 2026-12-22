@@ -82,6 +82,7 @@ const regionMessengerEmployeeBotLink = conf['REGION_MESSENGER_EMPLOYEE_BOT_LINK'
 const closingDocsRequisites = JSON.parse(conf['CLOSING_DOCS_REQUISITES'] || '{}')
 const subscriptionPaymentRequisites = JSON.parse(conf['SUBSCRIPTION_PAYMENT_REQUISITES'] || '{}')
 const subscriptionInvoiceBasis = conf['SUBSCRIPTION_INVOICE_BASIS'] || ''
+const subscriptionPaymentPurposeTemplate = conf['SUBSCRIPTION_PAYMENT_PURPOSE_TEMPLATE'] || ''
 
 const nextConfig: NextConfig = {
     transpilePackages: [
@@ -174,6 +175,7 @@ const nextConfig: NextConfig = {
         closingDocsRequisites,
         subscriptionPaymentRequisites,
         subscriptionInvoiceBasis,
+        subscriptionPaymentPurposeTemplate,
     },
     serverRuntimeConfig: {
         proxyName,

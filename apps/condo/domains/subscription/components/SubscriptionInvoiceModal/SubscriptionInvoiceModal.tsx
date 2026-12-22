@@ -20,10 +20,11 @@ import { createInvoiceDocDefinition, generatePDF } from '../../utils/clientSchem
 import { getQRCodeValue, QRCodeComponent as CountryQRCode, hasQRCodeProvider } from '../../utils/clientSchema/qrCode'
 
 
-const { publicRuntimeConfig: { subscriptionPaymentRequisites, closingDocsRequisites, subscriptionInvoiceBasis } } = getConfig()
+const { publicRuntimeConfig: { subscriptionPaymentRequisites, closingDocsRequisites, subscriptionInvoiceBasis, subscriptionPaymentPurposeTemplate } } = getConfig()
 
 const SUBSCRIPTION_PAYMENT_REQUISITES = subscriptionPaymentRequisites
 const CLOSING_DOCS_REQUISITES = closingDocsRequisites
+const SUBSCRIPTION_PAYMENT_PURPOSE_TEMPLATE = subscriptionPaymentPurposeTemplate
 
 const COPY_FEEDBACK_TIMEOUT_MS = 3000
 
@@ -186,6 +187,11 @@ export const SubscriptionInvoiceModal: React.FC<SubscriptionInvoiceModalProps> =
 
     const paymentPurpose = useMemo(() => {
         if (!invoiceNumberWithCodes) return ''
+        if (SUBSCRIPTION_PAYMENT_PURPOSE_TEMPLATE) {
+            return SUBSCRIPTION_PAYMENT_PURPOSE_TEMPLATE
+                .replace('{number}', invoiceNumberWithCodes)
+                .replace('{date}', invoiceIssueDate)
+        }
         return intl.formatMessage(
             { id: 'subscription.paymentPurpose.format' },
             { number: invoiceNumberWithCodes, date: invoiceIssueDate },
