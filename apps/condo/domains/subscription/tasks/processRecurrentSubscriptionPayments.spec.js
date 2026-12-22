@@ -777,6 +777,8 @@ describe('processRecurrentSubscriptionPayments', () => {
             const [organization] = await createTestOrganization(adminClient)
             await createCardContext(organization, dayjs().subtract(1, 'day').format('YYYY-MM-DD'))
             const [payee] = await createTestOrganization(adminClient)
+            const [acquiringIntegration] = await createTestAcquiringIntegration(adminClient, { canGroupReceipts: true })
+            await createTestAcquiringIntegrationContext(adminClient, payee, acquiringIntegration, { invoiceStatus: CONTEXT_FINISHED_STATUS })
             const [invoice] = await createTestInvoice(adminClient, payee, {
                 type: INVOICE_TYPE_B2B,
                 status: INVOICE_STATUS_PUBLISHED,
