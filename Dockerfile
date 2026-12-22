@@ -1,41 +1,65 @@
 # syntax=docker/dockerfile:1.7
 # Single Dockerfile for CI tests and Werf deploy.
-#   base → installer → builder → runtime
+#   runtime-base → toolchain → installer → builder → runtime
 
 ARG REGISTRY=docker.io
 
 FROM ${REGISTRY}/python:3.14-slim-bookworm AS python
 FROM ${REGISTRY}/node:24-bookworm-slim AS node
 
-FROM ${REGISTRY}/buildpack-deps:bookworm AS base
+# Python slim + Node. Compilers stay out of the final image.
+FROM ${REGISTRY}/python:3.14-slim-bookworm AS runtime-base
 
-COPY --from=python /usr/local/ /usr/local/
 COPY --from=node /usr/local/ /usr/local/
 COPY --from=node /opt/ /opt/
 
 ENV LANG=C.UTF-8 \
 	NEXT_TELEMETRY_DISABLED=1 \
-	TURBO_TELEMETRY_DISABLED=1
+	TURBO_TELEMETRY_DISABLED=1 \
+	PIP_DISABLE_PIP_VERSION_CHECK=1 \
+	PIP_NO_CACHE_DIR=1
 
-# Add app user/group! Clean packages and fix links! Check version! And install some extra packages!
+# App user, jemalloc, git/procps, Django and psycopg2 for kmigrator.
+# psycopg2-binary 2.9.10 has no Python 3.14 wheel, so compile it and drop gcc.
 RUN set -ex \
 	&& groupadd -r app --gid=999 \
 	&& useradd --system --create-home --home /app --gid 999 --uid=999 --shell /bin/bash app \
 	&& rm -f /usr/local/bin/docker-entrypoint.sh \
 	&& apt-get update \
-	&& apt-get install -y --no-install-recommends libjemalloc2 \
-	&& rm -rf /var/lib/apt/lists/* \
+	&& apt-get install -y --no-install-recommends \
+		ca-certificates \
+		curl \
+		git \
+		libjemalloc2 \
+		libpq5 \
+		libstdc++6 \
+		procps \
+	&& apt-get install -y --no-install-recommends \
+		build-essential \
+		libpq-dev \
 	&& python --version \
 	&& pip --version \
 	&& node --version \
 	&& yarn --version \
-	&& python3 -m pip install 'psycopg2-binary==2.9.10' && python3 -m pip install 'Django==5.2' \
+	&& python3 -m pip install --no-cache-dir 'psycopg2-binary==2.9.10' 'Django==5.2' \
+	&& apt-get purge -y --auto-remove build-essential libpq-dev \
+	&& rm -rf /var/lib/apt/lists/* \
 	&& echo "OK"
+
+# Compilers for yarn install / native addons.
+FROM runtime-base AS toolchain
+
+RUN set -ex \
+	&& apt-get update \
+	&& apt-get install -y --no-install-recommends \
+		build-essential \
+		libpq-dev \
+	&& rm -rf /var/lib/apt/lists/*
 
 # -----------------------------------------------------------------------------
 # CI install layer: only package manifests (bin/prune.sh → ./out)
 # -----------------------------------------------------------------------------
-FROM base AS installer
+FROM toolchain AS installer
 
 WORKDIR /app
 COPY --chown=app:app ./out /app
@@ -45,9 +69,9 @@ RUN --mount=type=cache,target=/usr/local/share/.cache/yarn \
 	yarn install --immutable --inline-builds
 
 # -----------------------------------------------------------------------------
-# CI build + runtime
+# CI build
 # -----------------------------------------------------------------------------
-FROM base AS builder
+FROM toolchain AS builder
 
 ARG TURBO_TEAM
 ARG TURBO_TOKEN
@@ -84,9 +108,12 @@ RUN --mount=type=secret,id=TURBO_TOKEN,required=false \
 	&& rm -rf /app/out \
 	&& rm -rf /app/.env \
 	&& rm -rf /app/.config /app/.cache /app/.docker \
+	&& find /app -type d -path '*/.next/cache' -prune -exec rm -rf {} + \
+	&& find /app -type d -name '.turbo' ! -path '/app/.turbo' -prune -exec rm -rf {} + \
+	&& find /app -type f \( -name '*.tsbuildinfo' -o -name '.eslintcache' \) -delete \
 	&& ls -lah /app/
 
-FROM base AS runtime
+FROM runtime-base AS runtime
 USER app:app
 WORKDIR /app
 COPY --from=builder --chown=app:app /app /app
