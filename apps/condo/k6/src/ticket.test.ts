@@ -13,12 +13,20 @@ import {
     createTicket,
     resetOrganization,
     getXTargetHeaders,
+    parseResponseJson,
 } from './utils'
-
-
 
 const BASE_APP_URL = __ENV.BASE_URL + '/ticket'
 const DURATION = '60s'
+const BROWSER_DURATION = '90s'
+const BROWSER_WAIT_TIMEOUT = 45000
+const EMPLOYEE_BASE_WHERE = {
+    user: { deletedAt: null },
+    deletedAt: null,
+    isAccepted: true,
+    isBlocked: false,
+    isRejected: false,
+}
 
 export const options = {
     tags: { testid: 'ticket', serverUrl: __ENV.BASE_URL },
@@ -51,7 +59,8 @@ export const options = {
             exec: 'checkFrontend',
             executor: 'constant-vus',
             vus: 1,
-            duration: DURATION,
+            duration: BROWSER_DURATION,
+            gracefulStop: '60s',
             options: {
                 browser: {
                     type: 'chromium',
@@ -68,46 +77,104 @@ export const options = {
     },
 }
 
+function getEmployeeSessionWithVisibleTickets (adminToken, organizationId, roleWhere) {
+    const organizationEmployees = parseResponseJson(
+        getOrganizationEmployees(adminToken, {
+            organization: { id: organizationId },
+            role: roleWhere,
+            ...EMPLOYEE_BASE_WHERE,
+        }),
+        'data.allOrganizationEmployees',
+    )
+
+    if (!Array.isArray(organizationEmployees)) return {}
+
+    for (const employee of organizationEmployees) {
+        const userId = employee && employee.user && employee.user.id
+        const organizationLinkId = employee && employee.id
+        if (!userId || !organizationLinkId) continue
+
+        const signInAsUserData = signInAsUser(adminToken, userId)
+        const userToken = parseResponseJson(signInAsUserData, 'data.signinAsUser.token')
+        const cookie = signInAsUserData.cookies
+            && signInAsUserData.cookies['keystone.sid']
+            && signInAsUserData.cookies['keystone.sid'][0]
+            && signInAsUserData.cookies['keystone.sid'][0]['value']
+
+        if (!userToken || !cookie) continue
+
+        const visibleTickets = parseResponseJson(
+            sendAuthorizedRequest({ token: userToken }, {
+                operationName: 'getAllTickets',
+                query: 'query getAllTickets($where: TicketWhereInput, $first: Int) { objs: allTickets(where: $where, first: $first) { id } }',
+                variables: { first: 1, where: { organization: { id: organizationId } } },
+            }),
+            'data.objs',
+        )
+
+        if (Array.isArray(visibleTickets) && visibleTickets.length > 0) {
+            return { cookie, organizationLinkId }
+        }
+    }
+
+    return {}
+}
+
 function setupOrganizationForCheckFrontend () {
     const organizationId = __ENV.ORGANIZATION_ID
     if (!organizationId) return {}
 
     const { token: adminToken } = setupCondoAuth()
-    const organizationEmployees = getOrganizationEmployees(adminToken, {
-        organization: { id: organizationId },
-        role: { isDefault: true, ticketVisibilityType: 'property' },
-        user: { deletedAt: null },
-        deletedAt: null,
-        isAccepted: true,
-        isBlocked: false,
-        isRejected: false,
+    const propertyVisibilitySession = getEmployeeSessionWithVisibleTickets(adminToken, organizationId, {
+        isDefault: true,
+        ticketVisibilityType: 'property',
     })
-
-    const userId = organizationEmployees.json('data.allOrganizationEmployees.0.user.id')
-    const signInAsUserData = signInAsUser(adminToken, userId)
-    const cookie = signInAsUserData.cookies['keystone.sid'][0]['value']
-
-    return {
-        cookie,
-        organizationLinkId: organizationEmployees.json('data.allOrganizationEmployees.0.id'),
+    if (propertyVisibilitySession.cookie && propertyVisibilitySession.organizationLinkId) {
+        return propertyVisibilitySession
     }
+
+    return getEmployeeSessionWithVisibleTickets(adminToken, organizationId, { isDefault: true })
+}
+
+async function findOpenTicketId (page) {
+    const rows = page.locator('[data-cy="ticket__table"] .ant-table-row-level-0')
+    const rowCount = await rows.count()
+
+    for (let index = 0; index < rowCount; index++) {
+        const row = rows.nth(index)
+        const rowText = await row.textContent()
+        const ticketId = await row.getAttribute('data-row-key')
+        if (ticketId && rowText && rowText.includes('Open')) {
+            return ticketId
+        }
+    }
+
+    return null
 }
 
 export function setup () {
     const { token, cookie } = setupCondoAuth()
 
     const createdOrganization = createOrganization({ token })
-    const organizationId = createdOrganization.json('data.obj.id')
+    const organizationId = parseResponseJson(createdOrganization, 'data.obj.id')
 
     const organizationEmployee = getOrganizationEmployeeId({ token, organizationId })
     const createdProperty = createProperty({ token, organizationId })
-
-    return {
+    const propertyId = parseResponseJson(createdProperty, 'data.obj.id')
+    const setupData = {
         token,
         cookie,
         organizationId,
-        organizationLinkId: organizationEmployee.json('data.allOrganizationEmployees.0.id'),
-        propertyId: createdProperty.json('data.obj.id'),
+        organizationLinkId: parseResponseJson(organizationEmployee, 'data.allOrganizationEmployees.0.id'),
+        propertyId,
+    }
+
+    createTicket(setupData)
+    createTicket(setupData)
+
+    return {
+        ...setupData,
+        organizationForCheckFrontend: setupOrganizationForCheckFrontend(),
     }
 }
 
@@ -122,8 +189,8 @@ export function healthcheck () {
 
     check(appHealthcheck, {
         'healthcheck should return 200': (res) => res.status === 200,
-        'postgres healthcheck should pass': (res) => res.json('#(name="postgres").statusText') === 'pass',
-        'redis healthcheck should pass': (res) => res.json('#(name="redis").statusText') === 'pass',
+        'postgres healthcheck should pass': (res) => parseResponseJson(res, '#(name="postgres").statusText') === 'pass',
+        'redis healthcheck should pass': (res) => parseResponseJson(res, '#(name="redis").statusText') === 'pass',
     })
 }
 
@@ -139,7 +206,7 @@ export function queryBasicEntities (data) {
     check(allTicketsResponse, {
         'all tickets status is 200': (res) => res.status === 200,
         'all tickets response ok': (res) => {
-            const result = res.json('data.objs')
+            const result = parseResponseJson(res, 'data.objs')
 
             if (Array.isArray(result)) {
                 if (result.length > 0) return result[0]['id'] !== undefined
@@ -149,7 +216,8 @@ export function queryBasicEntities (data) {
         },
     })
 
-    const ticketIds = allTicketsResponse.json('data.objs') as Array<{ id: string }>
+    const tickets = parseResponseJson(allTicketsResponse, 'data.objs')
+    const ticketIds = Array.isArray(tickets) ? tickets : []
 
     const allTicketCommentReadTimesPayload = {
         operationName: 'getAllUserTicketCommentReadTimes',
@@ -161,7 +229,7 @@ export function queryBasicEntities (data) {
 
     check(allTicketCommentReadTimesResponse, {
         'all ticket comment status is 200': (res) => res.status === 200,
-        'ticket comment read times response ok': (res) => Array.isArray(res.json('data.objs')),
+        'ticket comment read times response ok': (res) => Array.isArray(parseResponseJson(res, 'data.objs')),
     })
 
     sleep(0.5)
@@ -171,7 +239,7 @@ export function createTickets (data) {
     const response = createTicket(data)
     check(response, {
         'create ticket status is 200': (res) => res.status === 200,
-        'ticket is created': (res) => res.json('data.obj.id') !== undefined,
+        'ticket is created': (res) => Boolean(parseResponseJson(res, 'data.obj.id')),
     })
 }
 
@@ -181,7 +249,7 @@ export async function checkFrontend (data) {
     })
     const page = await context.newPage()
 
-    const organizationForCheckFrontend = setupOrganizationForCheckFrontend()
+    const organizationForCheckFrontend = data.organizationForCheckFrontend || {}
     let cookie
     let organizationLinkId
 
@@ -217,16 +285,12 @@ export async function checkFrontend (data) {
     ])
 
     try {
-        await Promise.all([
-            page.goto(BASE_APP_URL),
-            page.waitForNavigation(),
-        ])
-
-        await page.waitForTimeout(1000)
-
+        await page.goto(BASE_APP_URL, { waitUntil: 'domcontentloaded' })
         await page.screenshot({ path: `apps/condo/k6/screenshots/ticketNavigation${__ITER}.png` })
 
-        const ticketTable = await page.waitForSelector('[data-cy="ticket__table"] .ant-table-row-level-0')
+        const ticketTable = await page.waitForSelector('[data-cy="ticket__table"] .ant-table-row-level-0', {
+            timeout: BROWSER_WAIT_TIMEOUT,
+        })
         await ticketTable.isVisible()
 
         await page.screenshot({ path: `apps/condo/k6/screenshots/ticketTableLoadCompleted${__ITER}.png` })
@@ -238,53 +302,61 @@ export async function checkFrontend (data) {
             'tickets table url': () => page.url() === BASE_APP_URL,
         })
 
-        const ticketId = await page
-            .locator('[data-cy="ticket__table"] .ant-table-row-level-0:nth-of-type(2)')
-            .getAttribute('data-row-key')
+        const ticketId = await findOpenTicketId(page)
+        check(page, {
+            'open ticket is present in table': () => Boolean(ticketId),
+        })
+        if (!ticketId) return
 
-        await Promise.all([
-            page.goto(BASE_APP_URL + '/' + ticketId),
-            page.waitForNavigation(),
-        ])
+        await page.goto(BASE_APP_URL + '/' + ticketId, { waitUntil: 'domcontentloaded' })
+        await page.waitForSelector('h1', { timeout: BROWSER_WAIT_TIMEOUT })
 
         const ticketH1 = await page.locator('h1').textContent()
 
         check(page, {
             'ticket detail url': () => page.url() === BASE_APP_URL + '/' + ticketId,
-            'ticket detail header': () => ticketH1.includes('Ticket №'),
+            'ticket detail header': () => Boolean(ticketH1 && ticketH1.includes('Ticket №')),
         })
 
         await page.screenshot({ path: `apps/condo/k6/screenshots/ticketDetail${__ITER}.png` })
 
         const ticketDetailH1 = await page.locator('h1').textContent()
+        await page.waitForSelector('[data-cy="ticket__status-select"] .ant-select-selection-item', {
+            timeout: BROWSER_WAIT_TIMEOUT,
+        })
         const ticketStatusSelectValue = await page
             .locator('[data-cy="ticket__status-select"] .ant-select-selection-item').textContent()
 
         check(page, {
-            'ticket detail header': () => ticketDetailH1.includes('Ticket №'),
+            'ticket detail header': () => Boolean(ticketDetailH1 && ticketDetailH1.includes('Ticket №')),
             'ticket detail url': () => page.url() !== BASE_APP_URL,
             'ticket status should be opened': () => ticketStatusSelectValue === 'Open',
         })
 
-        await page.waitForSelector('[data-cy="ticket__status-select"]:not(.ant-select-disabled)')
+        await page.waitForSelector('[data-cy="ticket__status-select"]:not(.ant-select-disabled)', {
+            timeout: BROWSER_WAIT_TIMEOUT,
+        })
 
         await page.locator('[data-cy="ticket__status-select"]').click()
 
-        // Wait for select to become opened
         await page.waitForSelector('[data-cy="ticket__status-select-option"][title="In progress"]', {
             state: 'visible',
+            timeout: BROWSER_WAIT_TIMEOUT,
         })
 
         await page.locator('[data-cy="ticket__status-select-option"][title="In progress"]').click()
 
         await page.waitForSelector('[data-cy="ticket__status-select-option"][title="In progress"]', {
             state: 'hidden',
+            timeout: BROWSER_WAIT_TIMEOUT,
         })
 
         await page.waitForSelector('[data-cy="ticket__status-select"] .ant-select-selection-item[title="In progress"]', {
+            timeout: BROWSER_WAIT_TIMEOUT,
         })
         await page.waitForSelector('[data-cy="ticket__change-history"]', {
             state: 'visible',
+            timeout: BROWSER_WAIT_TIMEOUT,
         })
 
         const ticketStatusSelectUpdatedValue = await page

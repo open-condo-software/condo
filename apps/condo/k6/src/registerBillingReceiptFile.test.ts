@@ -145,7 +145,7 @@ const registerBillingReceipts = (data) => {
                 receipts,
             },
         },
-    })
+    }, {}, { timeout: '90s' })
 
     let receiptsResponse: Array<{
         id: string

@@ -31,7 +31,7 @@ const setupCondoAuth = () => {
     }
 }
 
-const sendAuthorizedRequest = (data, payload, extraHeaders = {}) => {
+const sendAuthorizedRequest = (data, payload, extraHeaders = {}, params = {}) => {
     return http.post(BASE_API_URL, JSON.stringify(payload), {
         headers: {
             ...getXTargetHeaders(),
@@ -39,16 +39,23 @@ const sendAuthorizedRequest = (data, payload, extraHeaders = {}) => {
             'Authorization': `Bearer ${data.token}`,
             'Content-Type': 'application/json',
         },
+        ...params,
     })
 }
 
-const areReceiptsCreated = (res) => {
+const parseResponseJson = (res, selector) => {
+    if (!res || res.body === null || typeof res.body === 'undefined') return null
+
     try {
-        const result = res.json('data.result')
-        return Array.isArray(result) && result.length > 0 && result.every((item) => Boolean(item && item.id))
+        return selector ? res.json(selector) : res.json()
     } catch (err) {
-        return false
+        return null
     }
+}
+
+const areReceiptsCreated = (res) => {
+    const result = parseResponseJson(res, 'data.result')
+    return Array.isArray(result) && result.length > 0 && result.every((item) => Boolean(item && item.id))
 }
 
 const createOrganization = (data) => sendAuthorizedRequest(data, {
@@ -120,7 +127,7 @@ const getOrganizationEmployeeId = (data) => sendAuthorizedRequest(data, {
 
 const getOrganizationEmployees = (token, where) => sendAuthorizedRequest({ token }, {
     operationName: 'getList',
-    query: 'query getList($where:OrganizationEmployeeWhereInput){allOrganizationEmployees(where:$where){ id user { id } }}',
+    query: 'query getList($where:OrganizationEmployeeWhereInput){allOrganizationEmployees(where:$where, first: 100){ id user { id } }}',
     variables: { where },
 })
 
@@ -314,4 +321,5 @@ export {
     getXTargetHeaders,
     BASE_API_URL,
     areReceiptsCreated,
+    parseResponseJson,
 }
