@@ -104,10 +104,19 @@ function getVisibleTickets (userToken, organizationId, extraWhere = {}) {
     )
 }
 
+function requireMutationResult (response, selector, errorMessage) {
+    const errors = parseResponseJson(response, 'errors')
+    const result = parseResponseJson(response, selector)
+    if ((Array.isArray(errors) && errors.length > 0) || !result) {
+        throw new Error(errorMessage)
+    }
+    return result
+}
+
 function updateTicketStatus (adminToken, ticketId, statusId) {
-    return sendAuthorizedRequest({ token: adminToken }, {
+    const response = sendAuthorizedRequest({ token: adminToken }, {
         operationName: 'updateTicket',
-        query: 'mutation updateTicket($id: ID!, $data: TicketUpdateInput!) { obj: updateTicket(id: $id, data: $data) { id } }',
+        query: 'mutation updateTicket($id: ID!, $data: TicketUpdateInput!) { obj: updateTicket(id: $id, data: $data) { id status { id name type } } }',
         variables: {
             id: ticketId,
             data: {
@@ -117,6 +126,11 @@ function updateTicketStatus (adminToken, ticketId, statusId) {
             },
         },
     })
+    const ticket = requireMutationResult(response, 'data.obj', `k6 ticket fixture failed: could not update ticket ${ticketId}`)
+    if (!ticket.id) {
+        throw new Error(`k6 ticket fixture failed: updateTicket returned no id for ${ticketId}`)
+    }
+    return ticket
 }
 
 function getPropertyIdVisibleToEmployee (adminToken, organizationId, employeeId) {
@@ -178,11 +192,16 @@ function createOpenTicketFixture (adminToken, organizationId, propertyId, assign
         data.assignee = { connect: { id: assigneeUserId } }
     }
 
-    return sendAuthorizedRequest({ token: adminToken }, {
+    const response = sendAuthorizedRequest({ token: adminToken }, {
         operationName: 'createTicket',
-        query: 'mutation createTicket($data: TicketCreateInput) { obj: createTicket(data: $data) { id } }',
+        query: 'mutation createTicket($data: TicketCreateInput) { obj: createTicket(data: $data) { id status { id } } }',
         variables: { data },
     })
+    const ticket = requireMutationResult(response, 'data.obj', 'k6 ticket fixture failed: could not create an Open ticket')
+    if (!ticket.id || !ticket.status || ticket.status.id !== OPEN_STATUS_ID) {
+        throw new Error('k6 ticket fixture failed: created ticket is not Open')
+    }
+    return ticket
 }
 
 function ensureOpenTicketFixture (adminToken, session) {
@@ -196,7 +215,10 @@ function ensureOpenTicketFixture (adminToken, session) {
     const visibleTickets = getVisibleTickets(session.userToken, session.organizationId)
     const ticketToRestore = Array.isArray(visibleTickets) ? visibleTickets.find((ticket) => ticket && ticket.id) : null
     if (ticketToRestore) {
-        updateTicketStatus(adminToken, ticketToRestore.id, OPEN_STATUS_ID)
+        const restoredTicket = updateTicketStatus(adminToken, ticketToRestore.id, OPEN_STATUS_ID)
+        if (!restoredTicket.status || restoredTicket.status.id !== OPEN_STATUS_ID) {
+            throw new Error(`k6 ticket fixture failed: ticket ${ticketToRestore.id} was not restored to Open`)
+        }
         return
     }
 
@@ -280,7 +302,7 @@ async function findOpenTicketId (page) {
     for (let index = 0; index < rowCount; index++) {
         const row = rows.nth(index)
         const ticketId = await row.getAttribute('data-row-key')
-        const statusValue = ((await row.locator('td').nth(TICKET_TABLE_STATUS_CELL_INDEX).textContent()) || '').trim()
+        const statusValue = ((await row.locator('td').nth(TICKET_TABLE_STATUS_CELL_INDEX).locator('.ant-tag').first().textContent()) || '').trim()
         if (ticketId && statusValue === 'Open') {
             return ticketId
         }
@@ -390,11 +412,6 @@ export function createTickets (data) {
 }
 
 export async function checkFrontend (data) {
-    const context = await browser.newContext({
-        extraHTTPHeaders: getXTargetHeaders(),
-    })
-    const page = await context.newPage()
-
     const organizationForCheckFrontend = data.organizationForCheckFrontend || {}
     const frontendSession = organizationForCheckFrontend.cookie && organizationForCheckFrontend.organizationLinkId
         ? organizationForCheckFrontend
@@ -409,6 +426,11 @@ export async function checkFrontend (data) {
     const cookie = frontendSession.cookie
     const organizationLinkId = frontendSession.organizationLinkId
     ensureOpenTicketFixture(data.token, frontendSession)
+
+    const context = await browser.newContext({
+        extraHTTPHeaders: getXTargetHeaders(),
+    })
+    const page = await context.newPage()
 
     await context.addCookies([
         {
@@ -518,7 +540,10 @@ export async function checkFrontend (data) {
         })
         await page.screenshot({ path: `apps/condo/k6/screenshots/ticketDetailChangeStatus${__ITER}.png` })
 
-        updateTicketStatus(data.token, ticketId, OPEN_STATUS_ID)
+        const restoredTicket = updateTicketStatus(data.token, ticketId, OPEN_STATUS_ID)
+        if (!restoredTicket.status || restoredTicket.status.id !== OPEN_STATUS_ID) {
+            throw new Error(`k6 ticket browser check failed: ticket ${ticketId} was not restored to Open`)
+        }
     } finally {
         await page.close()
         await context.close()
