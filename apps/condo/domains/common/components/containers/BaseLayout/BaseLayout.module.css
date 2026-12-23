@@ -13,6 +13,12 @@
   flex-direction: column;
   min-width: 0;
   background-color: var(--condo-global-color-white) !important;
+  transition: margin-right 0.3s ease-in-out;
+}
+
+/* While the AI drawer is being resized by dragging, the margin tracks instantly */
+:global(body.condo-ai-resizing) .sub-layout {
+  transition: none;
 }
 
 @media (min-width: 768px) {

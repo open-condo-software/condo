@@ -36,6 +36,7 @@ import { SurveysProvider } from '@open-condo/surveys'
 
 import { AIProvider, useAIContext } from '@condo/domains/ai/components/AIContext'
 import { AIOverlay } from '@condo/domains/ai/components/AIOverlay'
+import { useAIAssistantAutoOpen } from '@condo/domains/ai/hooks/useAIAssistantAutoOpen'
 import { useBankReportTaskUIInterface } from '@condo/domains/banking/hooks/useBankReportTaskUIInterface'
 import { useBankSyncTaskUIInterface } from '@condo/domains/banking/hooks/useBankSyncTaskUIInterface'
 import { CondoAppEventsHandler } from '@condo/domains/common/components/CondoAppEventsHandler'
@@ -128,7 +129,8 @@ import '@open-condo/next/logging/patchConsoleLogMethods'
 
 const AIOverlayWrapper = () => {
     const { isAIOverlayOpen, closeAIOverlay } = useAIContext()
-    
+    useAIAssistantAutoOpen()
+
     return <AIOverlay open={isAIOverlayOpen} onClose={closeAIOverlay} />
 }
 
