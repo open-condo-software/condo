@@ -33438,6 +33438,28 @@ export type GetNewsSharingRecipientsOutput = {
   receiversCount?: Maybe<Scalars['Int']['output']>;
 };
 
+export type GetOrganizationDetailsInput = {
+  dv: Scalars['Int']['input'];
+  organization: OrganizationWhereUniqueInput;
+  sender: SenderFieldInput;
+};
+
+export type GetOrganizationDetailsOutput = {
+  __typename?: 'GetOrganizationDetailsOutput';
+  extraOrganizationDetails?: Maybe<GetOrganizationExtraDetails>;
+  organization: Organization;
+};
+
+export type GetOrganizationExtraDetails = {
+  __typename?: 'GetOrganizationExtraDetails';
+  iec?: Maybe<Scalars['String']['output']>;
+  legalAddress?: Maybe<Scalars['String']['output']>;
+  legalAddressKey?: Maybe<Scalars['String']['output']>;
+  legalAddressMeta?: Maybe<AddressMetaField>;
+  name?: Maybe<Scalars['String']['output']>;
+  tin?: Maybe<Scalars['String']['output']>;
+};
+
 export enum GetOverviewDashboardAggregatePeriod {
   Day = 'day',
   Week = 'week'
@@ -82912,6 +82934,7 @@ export type Query = {
   getNewsItemsRecipientsCounters?: Maybe<GetNewsItemsRecipientsCountersOutput>;
   getNewsSharingRecipients?: Maybe<Array<Maybe<GetNewsSharingRecipientsOutput>>>;
   getNewsSharingRecipientsCounters?: Maybe<GetNewsSharingRecipientsCountersOutput>;
+  getOrganizationDetails?: Maybe<GetOrganizationDetailsOutput>;
   getOverviewDashboard?: Maybe<GetOverviewDashboardOutput>;
   /**
    * Returns phone number information from ConfirmPhoneAction, that matches provided search conditions
@@ -90995,6 +91018,11 @@ export type QueryGetNewsSharingRecipientsCountersArgs = {
 };
 
 
+export type QueryGetOrganizationDetailsArgs = {
+  data: GetOrganizationDetailsInput;
+};
+
+
 export type QueryGetOverviewDashboardArgs = {
   data: GetOverviewDashboardInput;
 };
@@ -92273,6 +92301,7 @@ export type RegisterSubscriptionContextsInput = {
 export type RegisterSubscriptionContextsOutput = {
   __typename?: 'RegisterSubscriptionContextsOutput';
   directPaymentUrl?: Maybe<Scalars['String']['output']>;
+  invoice?: Maybe<Invoice>;
   multiPayment?: Maybe<MultiPayment>;
   subscriptionContexts: Array<SubscriptionContext>;
 };
@@ -103667,6 +103696,8 @@ export enum SortSubscriptionPlanHistoryRecordsBy {
 }
 
 export enum SortSubscriptionPlanPricingRuleHistoryRecordsBy {
+  CodeNameAsc = 'codeName_ASC',
+  CodeNameDesc = 'codeName_DESC',
   CreatedAtAsc = 'createdAt_ASC',
   CreatedAtDesc = 'createdAt_DESC',
   CurrencyCodeAsc = 'currencyCode_ASC',
@@ -103700,6 +103731,8 @@ export enum SortSubscriptionPlanPricingRuleHistoryRecordsBy {
 }
 
 export enum SortSubscriptionPlanPricingRulesBy {
+  CodeNameAsc = 'codeName_ASC',
+  CodeNameDesc = 'codeName_DESC',
   CreatedAtAsc = 'createdAt_ASC',
   CreatedAtDesc = 'createdAt_DESC',
   CreatedByAsc = 'createdBy_ASC',
@@ -107122,6 +107155,8 @@ export type SubscriptionPlanPricingRule = {
    *  4. As an alias to the 'id' field on the SubscriptionPlanPricingRule List.
    */
   _label_?: Maybe<Scalars['String']['output']>;
+  /**  Code name of the pricing rule  */
+  codeName?: Maybe<Scalars['String']['output']>;
   /**  JSON conditions for rule matching (json-rules-engine format). Format: { all: [...] } or { any: [...] }. Each condition: { fact, operator, value }. Facts: organizationIds, organizationFeatures. Operators: equal, notEqual, in, notIn, contains. Example: { "all": [{ "fact": "organizationIds", "operator": "in", "value": ["org-id-1", "org-id-2"] }] }  */
   conditions?: Maybe<Scalars['JSON']['output']>;
   createdAt?: Maybe<Scalars['String']['output']>;
@@ -107157,6 +107192,7 @@ export type SubscriptionPlanPricingRule = {
 };
 
 export type SubscriptionPlanPricingRuleCreateInput = {
+  codeName?: InputMaybe<Scalars['String']['input']>;
   conditions?: InputMaybe<Scalars['JSON']['input']>;
   createdAt?: InputMaybe<Scalars['String']['input']>;
   createdBy?: InputMaybe<UserRelateToOneInput>;
@@ -107369,6 +107405,7 @@ export type SubscriptionPlanPricingRuleHistoryRecord = {
    *  4. As an alias to the 'id' field on the SubscriptionPlanPricingRuleHistoryRecord List.
    */
   _label_?: Maybe<Scalars['String']['output']>;
+  codeName?: Maybe<Scalars['String']['output']>;
   conditions?: Maybe<Scalars['JSON']['output']>;
   createdAt?: Maybe<Scalars['String']['output']>;
   createdBy?: Maybe<Scalars['String']['output']>;
@@ -107394,6 +107431,7 @@ export type SubscriptionPlanPricingRuleHistoryRecord = {
 };
 
 export type SubscriptionPlanPricingRuleHistoryRecordCreateInput = {
+  codeName?: InputMaybe<Scalars['String']['input']>;
   conditions?: InputMaybe<Scalars['JSON']['input']>;
   createdAt?: InputMaybe<Scalars['String']['input']>;
   createdBy?: InputMaybe<Scalars['String']['input']>;
@@ -107424,6 +107462,7 @@ export enum SubscriptionPlanPricingRuleHistoryRecordHistoryActionType {
 }
 
 export type SubscriptionPlanPricingRuleHistoryRecordUpdateInput = {
+  codeName?: InputMaybe<Scalars['String']['input']>;
   conditions?: InputMaybe<Scalars['JSON']['input']>;
   createdAt?: InputMaybe<Scalars['String']['input']>;
   createdBy?: InputMaybe<Scalars['String']['input']>;
@@ -107450,6 +107489,24 @@ export type SubscriptionPlanPricingRuleHistoryRecordUpdateInput = {
 export type SubscriptionPlanPricingRuleHistoryRecordWhereInput = {
   AND?: InputMaybe<Array<InputMaybe<SubscriptionPlanPricingRuleHistoryRecordWhereInput>>>;
   OR?: InputMaybe<Array<InputMaybe<SubscriptionPlanPricingRuleHistoryRecordWhereInput>>>;
+  codeName?: InputMaybe<Scalars['String']['input']>;
+  codeName_contains?: InputMaybe<Scalars['String']['input']>;
+  codeName_contains_i?: InputMaybe<Scalars['String']['input']>;
+  codeName_ends_with?: InputMaybe<Scalars['String']['input']>;
+  codeName_ends_with_i?: InputMaybe<Scalars['String']['input']>;
+  codeName_i?: InputMaybe<Scalars['String']['input']>;
+  codeName_in?: InputMaybe<Array<InputMaybe<Scalars['String']['input']>>>;
+  codeName_not?: InputMaybe<Scalars['String']['input']>;
+  codeName_not_contains?: InputMaybe<Scalars['String']['input']>;
+  codeName_not_contains_i?: InputMaybe<Scalars['String']['input']>;
+  codeName_not_ends_with?: InputMaybe<Scalars['String']['input']>;
+  codeName_not_ends_with_i?: InputMaybe<Scalars['String']['input']>;
+  codeName_not_i?: InputMaybe<Scalars['String']['input']>;
+  codeName_not_in?: InputMaybe<Array<InputMaybe<Scalars['String']['input']>>>;
+  codeName_not_starts_with?: InputMaybe<Scalars['String']['input']>;
+  codeName_not_starts_with_i?: InputMaybe<Scalars['String']['input']>;
+  codeName_starts_with?: InputMaybe<Scalars['String']['input']>;
+  codeName_starts_with_i?: InputMaybe<Scalars['String']['input']>;
   conditions?: InputMaybe<Scalars['JSON']['input']>;
   conditions_in?: InputMaybe<Array<InputMaybe<Scalars['JSON']['input']>>>;
   conditions_not?: InputMaybe<Scalars['JSON']['input']>;
@@ -107652,6 +107709,7 @@ export type SubscriptionPlanPricingRuleRelateToOneInput = {
 };
 
 export type SubscriptionPlanPricingRuleUpdateInput = {
+  codeName?: InputMaybe<Scalars['String']['input']>;
   conditions?: InputMaybe<Scalars['JSON']['input']>;
   createdAt?: InputMaybe<Scalars['String']['input']>;
   createdBy?: InputMaybe<UserRelateToOneInput>;
@@ -107675,6 +107733,24 @@ export type SubscriptionPlanPricingRuleUpdateInput = {
 export type SubscriptionPlanPricingRuleWhereInput = {
   AND?: InputMaybe<Array<InputMaybe<SubscriptionPlanPricingRuleWhereInput>>>;
   OR?: InputMaybe<Array<InputMaybe<SubscriptionPlanPricingRuleWhereInput>>>;
+  codeName?: InputMaybe<Scalars['String']['input']>;
+  codeName_contains?: InputMaybe<Scalars['String']['input']>;
+  codeName_contains_i?: InputMaybe<Scalars['String']['input']>;
+  codeName_ends_with?: InputMaybe<Scalars['String']['input']>;
+  codeName_ends_with_i?: InputMaybe<Scalars['String']['input']>;
+  codeName_i?: InputMaybe<Scalars['String']['input']>;
+  codeName_in?: InputMaybe<Array<InputMaybe<Scalars['String']['input']>>>;
+  codeName_not?: InputMaybe<Scalars['String']['input']>;
+  codeName_not_contains?: InputMaybe<Scalars['String']['input']>;
+  codeName_not_contains_i?: InputMaybe<Scalars['String']['input']>;
+  codeName_not_ends_with?: InputMaybe<Scalars['String']['input']>;
+  codeName_not_ends_with_i?: InputMaybe<Scalars['String']['input']>;
+  codeName_not_i?: InputMaybe<Scalars['String']['input']>;
+  codeName_not_in?: InputMaybe<Array<InputMaybe<Scalars['String']['input']>>>;
+  codeName_not_starts_with?: InputMaybe<Scalars['String']['input']>;
+  codeName_not_starts_with_i?: InputMaybe<Scalars['String']['input']>;
+  codeName_starts_with?: InputMaybe<Scalars['String']['input']>;
+  codeName_starts_with_i?: InputMaybe<Scalars['String']['input']>;
   conditions?: InputMaybe<Scalars['JSON']['input']>;
   conditions_in?: InputMaybe<Array<InputMaybe<Scalars['JSON']['input']>>>;
   conditions_not?: InputMaybe<Scalars['JSON']['input']>;

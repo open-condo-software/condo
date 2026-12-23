@@ -91,7 +91,7 @@ export const useFeatureSubscription = (feature: AvailableFeatureType, b2bAppId?:
         : undefined)
 
     const registerFeatureSubscription = useCallback(async ({ paymentType }: { paymentType: PaymentType }) => {
-        if (!featurePlanFirstPrice?.id) return
+        if (!featurePlanFirstPrice?.id) return { isSuccessfully: false, result: null }
         analytics.track('subscription_purchase_click', {
             paymentMethod: paymentType,
             planId: featurePlanInfo?.plan?.id ?? null,
@@ -99,7 +99,7 @@ export const useFeatureSubscription = (feature: AvailableFeatureType, b2bAppId?:
             priceAmount: featurePlanFirstPrice.price != null ? Number(featurePlanFirstPrice.price) : null,
             period: featurePlanFirstPrice.period ?? null,
         })
-        await registerSubscriptionContext({
+        return await registerSubscriptionContext({
             priceId: featurePlanFirstPrice.id,
             isTrial: false,
             planName: featurePlanInfo?.plan?.name || '',

@@ -1,4 +1,4 @@
-import { useGetOrganizationActivatedSubscriptionsQuery, useRegisterSubscriptionContextsMutation } from '@app/condo/gql'
+import { useGetOrganizationActivatedSubscriptionsQuery, useRegisterSubscriptionContextsMutation, RegisterSubscriptionContextsMutationResult } from '@app/condo/gql'
 import { SubscriptionPaymentType } from '@app/condo/schema'
 import { notification } from 'antd'
 import getConfig from 'next/config'
@@ -34,6 +34,8 @@ interface ActivateBundleParams {
 interface ActivatePlanParams extends Omit<ActivateBundleParams, 'priceIds'> {
     priceId: string
 }
+
+export type RegisterSubscriptionBundleReturnType = Promise<{ isSuccessfully: boolean, result: RegisterSubscriptionContextsMutationResult['data']['result'] | null }>
 
 export const useActivateSubscriptions = () => {
     const intl = useIntl()
@@ -74,7 +76,17 @@ export const useActivateSubscriptions = () => {
                 description: intl.formatMessage({ id: 'subscription.activation.trial.description' }, { planName, days: trialDays }),
                 duration: 5,
             })
-        } else if (!includesServicePlan && paymentType !== 'invoice') {
+        } else if (paymentType === 'invoice') {
+            notification.success({
+                message: (
+                    <Typography.Text strong size='large'>
+                        {intl.formatMessage({ id: 'subscription.activation.invoice.title' })}
+                    </Typography.Text>
+                ),
+                description: intl.formatMessage({ id: 'subscription.activation.invoice.description' }),
+                duration: 5,
+            })
+        } else if (!includesServicePlan) {
             notification.success({
                 message: (
                     <Typography.Text strong size='large'>
@@ -115,8 +127,8 @@ export const useActivateSubscriptions = () => {
         returnUrl,
         includesServicePlan = true,
         notify = true,
-    }: ActivateBundleParams): Promise<boolean> => {
-        if (!organization || priceIds.length === 0 || isSubmittingRef.current) return false
+    }: ActivateBundleParams): RegisterSubscriptionBundleReturnType => {
+        if (!organization || priceIds.length === 0 || isSubmittingRef.current) return { isSuccessfully: false, result: null }
 
         isSubmittingRef.current = true
         setActivateLoading(true)
@@ -143,12 +155,12 @@ export const useActivateSubscriptions = () => {
                 url.searchParams.append('returnUrl', returnUrlWithParams.toString())
                 paymentUrl = url.toString()
                 window.open(paymentUrl, '_self')
-                return true
+                return { isSuccessfully: true, result: result.data.result }
             }
 
             await refetchData(isTrial)
             if (notify) showSuccessNotification(isTrial, planName, trialDays, includesServicePlan, paymentType)
-            return true
+            return { isSuccessfully: true, result: result.data.result }
         } catch (error) {
             console.error('Failed to activate subscription:', error)
             notification.error({
@@ -156,7 +168,7 @@ export const useActivateSubscriptions = () => {
                 description: error?.message || ActivationErrorMessage,
                 duration: 5,
             })
-            return false
+            return { isSuccessfully: false, result: null }
         } finally {
             isSubmittingRef.current = false
             setActivateLoading(false)

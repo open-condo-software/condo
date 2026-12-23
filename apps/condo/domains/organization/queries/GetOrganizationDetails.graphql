@@ -1,0 +1,31 @@
+query getOrganizationDetails($data: GetOrganizationDetailsInput!) {
+    result: getOrganizationDetails(data: $data) {
+        organization {
+            id
+            name
+        }
+        extraOrganizationDetails {
+            name
+            tin
+            iec
+            legalAddress
+            legalAddressMeta {
+                value
+                data {
+                    postal_code
+                    region_with_type
+                    area_with_type
+                    city_with_type
+                    settlement_with_type
+                    street_with_type
+                    house_type
+                    house
+                    block_type
+                    block
+                    flat_type
+                    flat
+                }
+            }
+        }
+    }
+}

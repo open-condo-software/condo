@@ -7,6 +7,7 @@ const { historical, versioned, uuided, tracked, softDeleted, dvAndSender, analyt
 const { GQLListSchema } = require('@open-condo/keystone/schema')
 
 const { MONEY_AMOUNT_FIELD, CURRENCY_CODE_FIELD } = require('@condo/domains/common/schema/fields')
+const { normalizeText } = require('@condo/domains/common/utils/text')
 const access = require('@condo/domains/subscription/access/SubscriptionPlanPricingRule')
 const { SUBSCRIPTION_PERIODS } = require('@condo/domains/subscription/constants')
 const { validateConditions } = require('@condo/domains/subscription/utils/conditionsEvaluator')
@@ -22,6 +23,11 @@ const ERRORS = {
         type: 'PRICE_AND_CURRENCY_MUST_BE_SET_TOGETHER',
         message: 'price and currencyCode must be both set or both null',
     },
+    CODE_NAME_IS_REQUIRED: {
+        code: BAD_USER_INPUT,
+        type: 'CODE_NAME_IS_REQUIRED',
+        message: 'codeName is required and cannot be empty',
+    },
 }
 
 const SubscriptionPlanPricingRule = new GQLListSchema('SubscriptionPlanPricingRule', {
@@ -32,6 +38,17 @@ const SubscriptionPlanPricingRule = new GQLListSchema('SubscriptionPlanPricingRu
             schemaDoc: 'Human-readable name of the pricing rule',
             type: 'Text',
             isRequired: true,
+        },
+
+        codeName: {
+            schemaDoc: 'Code name of the pricing rule',
+            type: 'Text',
+            hooks: {
+                resolveInput: async ({ resolvedData, fieldPath }) => {
+                    const value = resolvedData[fieldPath]
+                    return typeof value === 'string' ? normalizeText(value) : value
+                },
+            },
         },
 
         description: {
@@ -104,8 +121,27 @@ const SubscriptionPlanPricingRule = new GQLListSchema('SubscriptionPlanPricingRu
         },
 
     },
+
+    kmigratorOptions: {
+        constraints: [
+            {
+                type: 'models.UniqueConstraint',
+                fields: ['codeName'],
+                condition: 'Q(deletedAt__isnull=True) & Q(codeName__isnull=False) & ~Q(codeName="")',
+                name: 'unique_condo_subscriptionplanpricingrule_codename_not_deleted_not_empty',
+            },
+        ],
+    },
     hooks: {
         validateInput: async ({ resolvedData, existingItem, context }) => {
+            const isCodeNameProvided = resolvedData.codeName !== undefined
+            const codeName = isCodeNameProvided ? resolvedData.codeName : existingItem?.codeName
+            const isSoftDeleted = Boolean(existingItem) && Boolean(resolvedData.deletedAt)
+
+            if ((isCodeNameProvided || !isSoftDeleted) && (typeof codeName !== 'string' || codeName.trim() === '')) {
+                throw new GQLError(ERRORS.CODE_NAME_IS_REQUIRED, context)
+            }
+
             const price = resolvedData.price !== undefined ? resolvedData.price : existingItem?.price
             const currencyCode = resolvedData.currencyCode !== undefined ? resolvedData.currencyCode : existingItem?.currencyCode
 

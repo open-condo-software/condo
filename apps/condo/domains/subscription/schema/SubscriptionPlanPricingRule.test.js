@@ -4,7 +4,9 @@
 
 const { faker } = require('@faker-js/faker')
 
-const { makeLoggedInAdminClient, makeClient, UUID_RE, expectToThrowGQLError } = require('@open-condo/keystone/test.utils')
+const conf = require('@open-condo/config')
+const { getSchemaCtx } = require('@open-condo/keystone/schema')
+const { makeLoggedInAdminClient, makeClient, UUID_RE, expectToThrowGQLError, expectToThrowUniqueConstraintViolationError } = require('@open-condo/keystone/test.utils')
 const {
     expectToThrowAuthenticationErrorToObj, expectToThrowAuthenticationErrorToObjects,
     expectToThrowAccessDeniedErrorToObj,
@@ -470,6 +472,229 @@ describe('SubscriptionPlanPricingRule', () => {
             })
 
             expect(obj.conditions).toEqual(newConditions)
+        })
+    })
+
+    describe('codeName validation', () => {
+        describe('required', () => {
+            test('cannot create rule with null codeName', async () => {
+                await expectToThrowGQLError(async () => {
+                    await createTestSubscriptionPlanPricingRule(admin, subscriptionPlan, {
+                        codeName: null,
+                        period: SUBSCRIPTION_PERIOD.MONTH,
+                        price: '1000.00',
+                        currencyCode: 'RUB',
+                    })
+                }, ERRORS.CODE_NAME_IS_REQUIRED, 'obj')
+            })
+
+            test('cannot create rule with empty codeName', async () => {
+                await expectToThrowGQLError(async () => {
+                    await createTestSubscriptionPlanPricingRule(admin, subscriptionPlan, {
+                        codeName: '',
+                        period: SUBSCRIPTION_PERIOD.MONTH,
+                        price: '1000.00',
+                        currencyCode: 'RUB',
+                    })
+                }, ERRORS.CODE_NAME_IS_REQUIRED, 'obj')
+            })
+
+            test('cannot create rule with whitespace-only codeName', async () => {
+                await expectToThrowGQLError(async () => {
+                    await createTestSubscriptionPlanPricingRule(admin, subscriptionPlan, {
+                        codeName: '   ',
+                        period: SUBSCRIPTION_PERIOD.MONTH,
+                        price: '1000.00',
+                        currencyCode: 'RUB',
+                    })
+                }, ERRORS.CODE_NAME_IS_REQUIRED, 'obj')
+            })
+
+            test('cannot update rule to have null codeName', async () => {
+                const [rule] = await createTestSubscriptionPlanPricingRule(admin, subscriptionPlan)
+
+                await expectToThrowGQLError(async () => {
+                    await updateTestSubscriptionPlanPricingRule(admin, rule.id, {
+                        codeName: null,
+                    })
+                }, ERRORS.CODE_NAME_IS_REQUIRED, 'obj')
+            })
+
+            test('cannot update rule to have empty codeName', async () => {
+                const [rule] = await createTestSubscriptionPlanPricingRule(admin, subscriptionPlan)
+
+                await expectToThrowGQLError(async () => {
+                    await updateTestSubscriptionPlanPricingRule(admin, rule.id, {
+                        codeName: '',
+                    })
+                }, ERRORS.CODE_NAME_IS_REQUIRED, 'obj')
+            })
+
+            test('can update rule without changing codeName', async () => {
+                const [rule] = await createTestSubscriptionPlanPricingRule(admin, subscriptionPlan)
+
+                const [updatedRule] = await updateTestSubscriptionPlanPricingRule(admin, rule.id, {
+                    price: '2000.00',
+                })
+
+                expect(updatedRule.codeName).toBe(rule.codeName)
+            })
+
+            test('cannot soft delete rule with explicit null codeName', async () => {
+                const [rule] = await createTestSubscriptionPlanPricingRule(admin, subscriptionPlan)
+
+                await expectToThrowGQLError(async () => {
+                    await updateTestSubscriptionPlanPricingRule(admin, rule.id, {
+                        codeName: null,
+                        deletedAt: new Date().toISOString(),
+                    })
+                }, ERRORS.CODE_NAME_IS_REQUIRED, 'obj')
+            })
+
+            test('cannot soft delete rule with explicit empty codeName', async () => {
+                const [rule] = await createTestSubscriptionPlanPricingRule(admin, subscriptionPlan)
+
+                await expectToThrowGQLError(async () => {
+                    await updateTestSubscriptionPlanPricingRule(admin, rule.id, {
+                        codeName: '',
+                        deletedAt: new Date().toISOString(),
+                    })
+                }, ERRORS.CODE_NAME_IS_REQUIRED, 'obj')
+            })
+
+            test('can soft delete rule with existing empty codeName', async () => {
+                const [rule] = await createTestSubscriptionPlanPricingRule(admin, subscriptionPlan)
+
+                const { keystone } = getSchemaCtx('SubscriptionPlanPricingRule')
+                const needsDisconnect = !conf.TESTS_FAKE_CLIENT_MODE
+                if (needsDisconnect) {
+                    await keystone.connect()
+                }
+                try {
+                    await keystone.adapter.knex('SubscriptionPlanPricingRule')
+                        .where({ id: rule.id })
+                        .update({ codeName: null })
+                } finally {
+                    if (needsDisconnect) {
+                        await keystone.disconnect()
+                    }
+                }
+
+                const [deletedRule] = await SubscriptionPlanPricingRule.softDelete(admin, rule.id)
+
+                expect(deletedRule.id).toBe(rule.id)
+                expect(deletedRule.codeName).toBeNull()
+                expect(deletedRule.deletedAt).not.toBeNull()
+            })
+        })
+
+        describe('normalization and format', () => {
+            test('trims leading and trailing whitespace from codeName', async () => {
+                const codeName = `test-code-name-${faker.datatype.uuid()}`
+
+                const [rule] = await createTestSubscriptionPlanPricingRule(admin, subscriptionPlan, {
+                    codeName: `  ${codeName}  `,
+                })
+
+                expect(rule.codeName).toBe(codeName)
+            })
+
+            test('can create rule with letters, digits and hyphens in codeName', async () => {
+                const codeName = `Test-Code-123-${faker.datatype.uuid()}`
+
+                const [rule] = await createTestSubscriptionPlanPricingRule(admin, subscriptionPlan, {
+                    codeName,
+                })
+
+                expect(rule.codeName).toBe(codeName)
+            })
+        })
+
+        describe('unique constraint', () => {
+            test('cannot create two active rules with the same codeName', async () => {
+                const codeName = `test-code-name-${faker.datatype.uuid()}`
+
+                await createTestSubscriptionPlanPricingRule(admin, subscriptionPlan, {
+                    codeName,
+                    period: SUBSCRIPTION_PERIOD.MONTH,
+                    price: '1000.00',
+                    currencyCode: 'RUB',
+                })
+
+                await expectToThrowUniqueConstraintViolationError(async () => {
+                    await createTestSubscriptionPlanPricingRule(admin, subscriptionPlan, {
+                        codeName,
+                        period: SUBSCRIPTION_PERIOD.YEAR,
+                        price: '10000.00',
+                        currencyCode: 'RUB',
+                    })
+                }, 'unique_condo_subscriptionplanpricingrule_codename_not_deleted_not_empty')
+            })
+
+            test('can create rule with same codeName as a soft-deleted rule', async () => {
+                const codeName = `test-code-name-deleted-${faker.datatype.uuid()}`
+
+                const [firstRule] = await createTestSubscriptionPlanPricingRule(admin, subscriptionPlan, {
+                    codeName,
+                    period: SUBSCRIPTION_PERIOD.MONTH,
+                    price: '1000.00',
+                    currencyCode: 'RUB',
+                })
+
+                await SubscriptionPlanPricingRule.softDelete(admin, firstRule.id)
+
+                const [secondRule] = await createTestSubscriptionPlanPricingRule(admin, subscriptionPlan, {
+                    codeName,
+                    period: SUBSCRIPTION_PERIOD.YEAR,
+                    price: '10000.00',
+                    currencyCode: 'RUB',
+                })
+
+                expect(secondRule.id).toMatch(UUID_RE)
+                expect(secondRule.codeName).toBe(codeName)
+            })
+
+            test('can create rules with different codeNames', async () => {
+                const [rule1] = await createTestSubscriptionPlanPricingRule(admin, subscriptionPlan, {
+                    codeName: `code-a-${faker.datatype.uuid()}`,
+                    period: SUBSCRIPTION_PERIOD.MONTH,
+                    price: '1000.00',
+                    currencyCode: 'RUB',
+                })
+
+                const [rule2] = await createTestSubscriptionPlanPricingRule(admin, subscriptionPlan, {
+                    codeName: `code-b-${faker.datatype.uuid()}`,
+                    period: SUBSCRIPTION_PERIOD.YEAR,
+                    price: '10000.00',
+                    currencyCode: 'RUB',
+                })
+
+                expect(rule1.id).toMatch(UUID_RE)
+                expect(rule2.id).toMatch(UUID_RE)
+            })
+
+            test('cannot update rule to have codeName that already exists in another active rule', async () => {
+                const codeName = `test-code-name-update-${faker.datatype.uuid()}`
+
+                await createTestSubscriptionPlanPricingRule(admin, subscriptionPlan, {
+                    codeName,
+                    period: SUBSCRIPTION_PERIOD.MONTH,
+                    price: '1000.00',
+                    currencyCode: 'RUB',
+                })
+
+                const [secondRule] = await createTestSubscriptionPlanPricingRule(admin, subscriptionPlan, {
+                    period: SUBSCRIPTION_PERIOD.YEAR,
+                    price: '10000.00',
+                    currencyCode: 'RUB',
+                })
+
+                await expectToThrowUniqueConstraintViolationError(async () => {
+                    await updateTestSubscriptionPlanPricingRule(admin, secondRule.id, {
+                        codeName,
+                    })
+                }, 'unique_condo_subscriptionplanpricingrule_codename_not_deleted_not_empty')
+            })
         })
     })
 

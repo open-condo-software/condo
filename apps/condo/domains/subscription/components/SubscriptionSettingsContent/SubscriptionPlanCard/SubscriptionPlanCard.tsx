@@ -18,11 +18,14 @@ import { formatAmount, isIndividualPrice } from '@condo/domains/subscription/uti
 
 import styles from './SubscriptionPlanCard.module.css'
 
-import { PlanAlertBadge, SubscriptionPlanAlerts } from '../SubscriptionPlanAlerts/SubscriptionPlanAlerts'
+import { hasPlanAlertBadge, PlanAlertBadge, SubscriptionPlanAlerts } from '../SubscriptionPlanAlerts/SubscriptionPlanAlerts'
 
 import type { ServicePlanView } from '@condo/domains/subscription/hooks/useSubscriptionPlansPage'
 import type { PlanAlert } from '@condo/domains/subscription/utils/subscriptionPlanAlerts'
 
+
+/** Alerts that mean the subscription is waiting for its payment or the payment is already overdue */
+const PAYMENT_ALERT_TYPES: ReadonlySet<PlanAlert['type']> = new Set(['invoicePending', 'invoiceExpired', 'cardFailed'])
 
 type TrialContext = { subscriptionPlan?: { id?: string } | null }
 
@@ -216,12 +219,14 @@ export const SubscriptionPlanCard: React.FC<SubscriptionPlanCardProps> = ({
     const { LinkedCardsModal, openModal: openLinkedCardsModal, hasPaymentMethod } = useLinkedCardsModal({
         onCardUnbound: refetchActivatedSubscriptions,
     })
-    const { PaymentHistoryModal, openModal: openPaymentHistoryModal, hasPaymentHistory } = usePaymentHistoryModal()
+    const { PaymentHistoryModal, openModal: openPaymentHistoryModal, openInvoiceModal, hasPaymentHistory } = usePaymentHistoryModal()
 
     const hasPaymentMethodForActivePlan = Boolean(isActive && activeServiceContext?.bindingId)
     // A paid plan links to its payments and cards however it was paid, a trial has nothing to show there yet
     const isPaidActivePlan = isActive && isPaid
-    const showPaymentHistoryLink = isPaidActivePlan && hasPaymentHistory
+    // The history is shown only while the subscription is connected, awaiting payment or overdue
+    const hasPaymentAlert = alerts.some(alert => PAYMENT_ALERT_TYPES.has(alert.type))
+    const showPaymentHistoryLink = hasPaymentHistory && (isPaidActivePlan || hasPaymentAlert)
     const showLinkedCardsLink = isPaidActivePlan && hasPaymentMethod
 
     /**
@@ -271,11 +276,11 @@ export const SubscriptionPlanCard: React.FC<SubscriptionPlanCardProps> = ({
                 onKeyDown={handleKeyDown}
                 id={`subscription-plan-card-${plan.id}`}
             >
-                {badgeAlert ? (
+                {badgeAlert && hasPlanAlertBadge(badgeAlert) ? (
                     <span className={styles.badge}>
                         <PlanAlertBadge alert={badgeAlert} />
                     </span>
-                ) : (
+                ) : badgeAlert ? null : (
                     <SubscriptionPlanBadge
                         isActivePlan={isActive}
                         hasTrialExpired={Boolean(activatedTrial)}
@@ -303,6 +308,7 @@ export const SubscriptionPlanCard: React.FC<SubscriptionPlanCardProps> = ({
                                 alerts={alerts}
                                 onChangeIndex={setActiveAlertIndex}
                                 onInvoiceAction={onInvoiceAction}
+                                onViewInvoice={openInvoiceModal}
                             />
 
                             {(showPaymentHistoryLink || showLinkedCardsLink) && (

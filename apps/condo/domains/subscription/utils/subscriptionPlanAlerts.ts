@@ -13,6 +13,22 @@ export type PlanAlertType = 'cardFailed' | 'invoiceExpired' | 'trialExpired' | '
 /** An alert speaks about the plan, about features bought on top of it, or - one invoice paid for both - about both at once */
 export type PlanAlertScope = 'plan' | 'features' | 'bundle'
 
+/** An issued invoice behind an alert, enough to render it the same way the payment history does */
+export type PlanAlertInvoice = {
+    id: string
+    number?: number | string | null
+    toPay?: string | null
+    currencyCode?: string | null
+    publishedAt?: string | null
+    createdAt?: string | null
+    rows?: ReadonlyArray<{
+        name: string
+        count?: number | string | null
+        measure?: string | null
+        toPay: string | number
+    }> | null
+}
+
 export type PlanAlert = {
     key: string
     type: PlanAlertType
@@ -23,8 +39,8 @@ export type PlanAlert = {
     deadline: string | null
     /** Pricing rules to issue a new invoice for */
     priceIds: ReadonlyArray<string>
-    /** Unpaid registrations behind the alert, their invoice can be asked for again */
-    contextIds: ReadonlyArray<string>
+    /** The invoice behind a pending alert, shown on demand the same way the payment history shows it */
+    invoice: PlanAlertInvoice | null
 }
 
 export type UnpaidSubscriptionContext = {
@@ -35,7 +51,7 @@ export type UnpaidSubscriptionContext = {
     subscriptionPlan?: { id: string, name?: string | null, planType?: string | null } | null
     subscriptionPlanPricingRule?: { id: string } | null
     /** Set when this registration paid for a bundle together with other contexts sharing the same invoice */
-    invoice?: { id: string } | null
+    invoice?: PlanAlertInvoice | null
     frozenPaymentInfo?: { paymentType?: string | null } | null
     /** Set once the organization removed the registration from its subscription, it is not waited for anymore */
     renewalCancelledAt?: string | null
@@ -155,7 +171,7 @@ type BuildPlanCardAlertsParams = {
 }
 
 const trialExpiredAlert = (): PlanAlert => ({
-    key: 'plan-trialExpired', type: 'trialExpired', scope: 'plan', planNames: [], daysLeft: 0, deadline: null, priceIds: [], contextIds: [],
+    key: 'plan-trialExpired', type: 'trialExpired', scope: 'plan', planNames: [], daysLeft: 0, deadline: null, priceIds: [], invoice: null,
 })
 
 const buildPlanAlert = (context: UnpaidSubscriptionContext | undefined, now: Date): PlanAlert | null => {
@@ -167,7 +183,7 @@ const buildPlanAlert = (context: UnpaidSubscriptionContext | undefined, now: Dat
         scope: 'plan',
         planNames: [context.subscriptionPlan?.name ?? ''],
         priceIds: context.subscriptionPlanPricingRule?.id ? [context.subscriptionPlanPricingRule.id] : [],
-        contextIds: [context.id],
+        invoice: context.invoice ?? null,
         ...state,
     }
 }
@@ -190,7 +206,7 @@ const buildBundleAlert = (
         scope: 'bundle',
         planNames: [],
         priceIds: planContext.subscriptionPlanPricingRule?.id ? [planContext.subscriptionPlanPricingRule.id] : [],
-        contextIds: [planContext.id],
+        invoice: planContext.invoice ?? null,
         ...state,
     }
 
@@ -217,7 +233,6 @@ const mergeFeatureAlert = (
         ...known,
         planNames: [...known.planNames, context.subscriptionPlan.name ?? ''],
         priceIds: [...known.priceIds, ...priceIds],
-        contextIds: [...known.contextIds, context.id],
         ...(isEarlier && { daysLeft: state.daysLeft, deadline: state.deadline }),
     }
 }
@@ -245,7 +260,7 @@ const buildFeatureAlerts = (
             scope: 'features',
             planNames: [context.subscriptionPlan.name ?? ''],
             priceIds,
-            contextIds: [context.id],
+            invoice: context.invoice ?? null,
             ...state,
         })
     }
@@ -273,7 +288,7 @@ const buildLapsedPlanAlert = (planId: string, paidContexts: ReadonlyArray<PaidSu
         daysLeft: 0,
         deadline: null,
         priceIds: lastContext.subscriptionPlanPricingRule?.id ? [lastContext.subscriptionPlanPricingRule.id] : [],
-        contextIds: [],
+        invoice: null,
     }
 }
 
@@ -291,7 +306,7 @@ const buildTrialAlert = (
     const today = asDay(now)
     if (!trialEnd.isAfter(today)) return trialExpiredAlert()
 
-    return { key: 'plan-trial', type: 'trial', scope: 'plan', planNames: [], daysLeft: trialEnd.diff(today, 'day'), deadline: null, priceIds: [], contextIds: [] }
+    return { key: 'plan-trial', type: 'trial', scope: 'plan', planNames: [], daysLeft: trialEnd.diff(today, 'day'), deadline: null, priceIds: [], invoice: null }
 }
 
 const hasUnpaidTrialToBuy = (
