@@ -20,6 +20,9 @@ const BASE_APP_URL = __ENV.BASE_URL + '/ticket'
 const DURATION = '60s'
 const BROWSER_DURATION = '90s'
 const BROWSER_WAIT_TIMEOUT = 45000
+const OPEN_STATUS_ID = '6ef3abc4-022f-481b-90fb-8430345ebfc2'
+const TICKET_TABLE_STATUS_CELL_INDEX = 5
+const ORGANIZATION_EMPLOYEES_PAGE_SIZE = 100
 const EMPLOYEE_BASE_WHERE = {
     user: { deletedAt: null },
     deletedAt: null,
@@ -77,44 +80,178 @@ export const options = {
     },
 }
 
-function getEmployeeSessionWithVisibleTickets (adminToken, organizationId, roleWhere) {
-    const organizationEmployees = parseResponseJson(
-        getOrganizationEmployees(adminToken, {
-            organization: { id: organizationId },
-            role: roleWhere,
-            ...EMPLOYEE_BASE_WHERE,
+function requireSetupId (value, name) {
+    if (!value) {
+        throw new Error(`k6 ticket setup failed: missing ${name}`)
+    }
+    return value
+}
+
+function getVisibleTickets (userToken, organizationId, extraWhere = {}) {
+    return parseResponseJson(
+        sendAuthorizedRequest({ token: userToken }, {
+            operationName: 'getAllTickets',
+            query: 'query getAllTickets($where: TicketWhereInput, $first: Int) { objs: allTickets(where: $where, first: $first) { id status { type } } }',
+            variables: {
+                first: 10,
+                where: {
+                    organization: { id: organizationId },
+                    ...extraWhere,
+                },
+            },
         }),
-        'data.allOrganizationEmployees',
+        'data.objs',
     )
+}
 
-    if (!Array.isArray(organizationEmployees)) return {}
+function updateTicketStatus (adminToken, ticketId, statusId) {
+    return sendAuthorizedRequest({ token: adminToken }, {
+        operationName: 'updateTicket',
+        query: 'mutation updateTicket($id: ID!, $data: TicketUpdateInput!) { obj: updateTicket(id: $id, data: $data) { id } }',
+        variables: {
+            id: ticketId,
+            data: {
+                dv: 1,
+                sender: { dv: 1, fingerprint: 'k6-load-test' },
+                status: { connect: { id: statusId } },
+            },
+        },
+    })
+}
 
-    for (const employee of organizationEmployees) {
-        const userId = employee && employee.user && employee.user.id
-        const organizationLinkId = employee && employee.id
-        if (!userId || !organizationLinkId) continue
+function getPropertyIdVisibleToEmployee (adminToken, organizationId, employeeId) {
+    const scopeLinks = parseResponseJson(
+        sendAuthorizedRequest({ token: adminToken }, {
+            operationName: 'getPropertyScopes',
+            query: 'query getPropertyScopes($where: PropertyScopeOrganizationEmployeeWhereInput) { objs: allPropertyScopeOrganizationEmployees(where: $where, first: 100) { propertyScope { id hasAllProperties } } }',
+            variables: { where: { employee: { id: employeeId }, deletedAt: null } },
+        }),
+        'data.objs',
+    ) || []
 
-        const signInAsUserData = signInAsUser(adminToken, userId)
-        const userToken = parseResponseJson(signInAsUserData, 'data.signinAsUser.token')
-        const cookie = signInAsUserData.cookies
-            && signInAsUserData.cookies['keystone.sid']
-            && signInAsUserData.cookies['keystone.sid'][0]
-            && signInAsUserData.cookies['keystone.sid'][0]['value']
-
-        if (!userToken || !cookie) continue
-
-        const visibleTickets = parseResponseJson(
-            sendAuthorizedRequest({ token: userToken }, {
-                operationName: 'getAllTickets',
-                query: 'query getAllTickets($where: TicketWhereInput, $first: Int) { objs: allTickets(where: $where, first: $first) { id } }',
-                variables: { first: 1, where: { organization: { id: organizationId } } },
+    const scopes = scopeLinks.map((link) => link && link.propertyScope).filter(Boolean)
+    if (scopes.length > 0 && !scopes.some((scope) => scope.hasAllProperties)) {
+        const scopedProperties = parseResponseJson(
+            sendAuthorizedRequest({ token: adminToken }, {
+                operationName: 'getScopedProperties',
+                query: 'query getScopedProperties($where: PropertyScopePropertyWhereInput) { objs: allPropertyScopeProperties(where: $where, first: 1) { property { id } } }',
+                variables: {
+                    where: {
+                        propertyScope: { id_in: scopes.map((scope) => scope.id) },
+                        deletedAt: null,
+                    },
+                },
             }),
             'data.objs',
         )
+        const scopedPropertyId = scopedProperties && scopedProperties[0] && scopedProperties[0].property && scopedProperties[0].property.id
+        if (scopedPropertyId) return scopedPropertyId
+    }
 
-        if (Array.isArray(visibleTickets) && visibleTickets.length > 0) {
-            return { cookie, organizationLinkId }
+    const properties = parseResponseJson(
+        sendAuthorizedRequest({ token: adminToken }, {
+            operationName: 'getProperties',
+            query: 'query getProperties($where: PropertyWhereInput) { objs: allProperties(where: $where, first: 1) { id } }',
+            variables: { where: { organization: { id: organizationId }, deletedAt: null } },
+        }),
+        'data.objs',
+    )
+
+    return properties && properties[0] && properties[0].id
+}
+
+function createOpenTicketFixture (adminToken, organizationId, propertyId, assigneeUserId) {
+    const data = {
+        dv: 1,
+        sender: { dv: 1, fingerprint: 'k6-load-test' },
+        organization: { connect: { id: organizationId } },
+        property: { connect: { id: propertyId } },
+        status: { connect: { id: OPEN_STATUS_ID } },
+        classifier: { connect: { id: '92b39cea-72f0-4c52-9d32-5a4ffe5240d2' } },
+        source: { connect: { id: '779d7bb6-b194-4d2c-a967-1f7321b2787f' } },
+        unitName: '1',
+        unitType: 'flat',
+        details: 'k6 browser fixture ticket',
+    }
+
+    if (assigneeUserId) {
+        data.assignee = { connect: { id: assigneeUserId } }
+    }
+
+    return sendAuthorizedRequest({ token: adminToken }, {
+        operationName: 'createTicket',
+        query: 'mutation createTicket($data: TicketCreateInput) { obj: createTicket(data: $data) { id } }',
+        variables: { data },
+    })
+}
+
+function ensureOpenTicketFixture (adminToken, session) {
+    if (!session || !session.userToken || !session.organizationId) return
+
+    const openTickets = getVisibleTickets(session.userToken, session.organizationId, {
+        status: { type: 'new_or_reopened' },
+    })
+    if (Array.isArray(openTickets) && openTickets.length > 0) return
+
+    const visibleTickets = getVisibleTickets(session.userToken, session.organizationId)
+    const ticketToRestore = Array.isArray(visibleTickets) ? visibleTickets.find((ticket) => ticket && ticket.id) : null
+    if (ticketToRestore) {
+        updateTicketStatus(adminToken, ticketToRestore.id, OPEN_STATUS_ID)
+        return
+    }
+
+    const propertyId = session.propertyId || getPropertyIdVisibleToEmployee(adminToken, session.organizationId, session.organizationLinkId)
+    if (!propertyId) {
+        throw new Error('k6 ticket setup failed: missing propertyId for open ticket fixture')
+    }
+
+    createOpenTicketFixture(adminToken, session.organizationId, propertyId, session.userId)
+}
+
+function getEmployeeSessionWithVisibleTickets (adminToken, organizationId, roleWhere) {
+    let skip = 0
+    let hasMoreEmployees = true
+
+    while (hasMoreEmployees) {
+        const organizationEmployees = parseResponseJson(
+            getOrganizationEmployees(adminToken, {
+                organization: { id: organizationId },
+                role: roleWhere,
+                ...EMPLOYEE_BASE_WHERE,
+            }, ORGANIZATION_EMPLOYEES_PAGE_SIZE, skip),
+            'data.allOrganizationEmployees',
+        )
+
+        if (!Array.isArray(organizationEmployees) || organizationEmployees.length === 0) return {}
+
+        for (const employee of organizationEmployees) {
+            const userId = employee && employee.user && employee.user.id
+            const organizationLinkId = employee && employee.id
+            if (!userId || !organizationLinkId) continue
+
+            const signInAsUserData = signInAsUser(adminToken, userId)
+            const userToken = parseResponseJson(signInAsUserData, 'data.signinAsUser.token')
+            const cookie = signInAsUserData.cookies
+                && signInAsUserData.cookies['keystone.sid']
+                && signInAsUserData.cookies['keystone.sid'][0]
+                && signInAsUserData.cookies['keystone.sid'][0]['value']
+
+            if (!userToken || !cookie) continue
+
+            const visibleTickets = getVisibleTickets(userToken, organizationId)
+            if (Array.isArray(visibleTickets) && visibleTickets.length > 0) {
+                return {
+                    cookie,
+                    organizationLinkId,
+                    organizationId,
+                    userId,
+                    userToken,
+                }
+            }
         }
+
+        hasMoreEmployees = organizationEmployees.length === ORGANIZATION_EMPLOYEES_PAGE_SIZE
+        skip += ORGANIZATION_EMPLOYEES_PAGE_SIZE
     }
 
     return {}
@@ -142,9 +279,9 @@ async function findOpenTicketId (page) {
 
     for (let index = 0; index < rowCount; index++) {
         const row = rows.nth(index)
-        const rowText = await row.textContent()
         const ticketId = await row.getAttribute('data-row-key')
-        if (ticketId && rowText && rowText.includes('Open')) {
+        const statusValue = ((await row.locator('td').nth(TICKET_TABLE_STATUS_CELL_INDEX).textContent()) || '').trim()
+        if (ticketId && statusValue === 'Open') {
             return ticketId
         }
     }
@@ -156,25 +293,34 @@ export function setup () {
     const { token, cookie } = setupCondoAuth()
 
     const createdOrganization = createOrganization({ token })
-    const organizationId = parseResponseJson(createdOrganization, 'data.obj.id')
+    const organizationId = requireSetupId(parseResponseJson(createdOrganization, 'data.obj.id'), 'organizationId')
 
     const organizationEmployee = getOrganizationEmployeeId({ token, organizationId })
+    const organizationLinkId = requireSetupId(
+        parseResponseJson(organizationEmployee, 'data.allOrganizationEmployees.0.id'),
+        'organizationLinkId',
+    )
     const createdProperty = createProperty({ token, organizationId })
-    const propertyId = parseResponseJson(createdProperty, 'data.obj.id')
+    const propertyId = requireSetupId(parseResponseJson(createdProperty, 'data.obj.id'), 'propertyId')
     const setupData = {
         token,
         cookie,
         organizationId,
-        organizationLinkId: parseResponseJson(organizationEmployee, 'data.allOrganizationEmployees.0.id'),
+        organizationLinkId,
         propertyId,
     }
 
     createTicket(setupData)
     createTicket(setupData)
 
+    const organizationForCheckFrontend = setupOrganizationForCheckFrontend()
+    if (organizationForCheckFrontend.cookie && organizationForCheckFrontend.organizationLinkId) {
+        ensureOpenTicketFixture(token, organizationForCheckFrontend)
+    }
+
     return {
         ...setupData,
-        organizationForCheckFrontend: setupOrganizationForCheckFrontend(),
+        organizationForCheckFrontend,
     }
 }
 
@@ -250,16 +396,19 @@ export async function checkFrontend (data) {
     const page = await context.newPage()
 
     const organizationForCheckFrontend = data.organizationForCheckFrontend || {}
-    let cookie
-    let organizationLinkId
+    const frontendSession = organizationForCheckFrontend.cookie && organizationForCheckFrontend.organizationLinkId
+        ? organizationForCheckFrontend
+        : {
+            cookie: data.cookie,
+            organizationLinkId: data.organizationLinkId,
+            organizationId: data.organizationId,
+            propertyId: data.propertyId,
+            userToken: data.token,
+        }
 
-    if (organizationForCheckFrontend.cookie && organizationForCheckFrontend.organizationLinkId) {
-        cookie = organizationForCheckFrontend.cookie
-        organizationLinkId = organizationForCheckFrontend.organizationLinkId
-    } else {
-        cookie = data.cookie
-        organizationLinkId = data.organizationLinkId
-    }
+    const cookie = frontendSession.cookie
+    const organizationLinkId = frontendSession.organizationLinkId
+    ensureOpenTicketFixture(data.token, frontendSession)
 
     await context.addCookies([
         {
@@ -306,7 +455,9 @@ export async function checkFrontend (data) {
         check(page, {
             'open ticket is present in table': () => Boolean(ticketId),
         })
-        if (!ticketId) return
+        if (!ticketId) {
+            throw new Error('k6 ticket browser check failed: no Open ticket visible in the table')
+        }
 
         await page.goto(BASE_APP_URL + '/' + ticketId, { waitUntil: 'domcontentloaded' })
         await page.waitForSelector('h1', { timeout: BROWSER_WAIT_TIMEOUT })
@@ -367,6 +518,7 @@ export async function checkFrontend (data) {
         })
         await page.screenshot({ path: `apps/condo/k6/screenshots/ticketDetailChangeStatus${__ITER}.png` })
 
+        updateTicketStatus(data.token, ticketId, OPEN_STATUS_ID)
     } finally {
         await page.close()
         await context.close()

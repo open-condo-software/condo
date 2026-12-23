@@ -21,7 +21,7 @@ export const options = {
             exec: 'registerBillingReceiptsService',
             executor: 'constant-vus',
             duration: DURATION,
-            gracefulStop: '60s',
+            gracefulStop: REQUEST_TIMEOUT,
             vus: 1,
         },
     },

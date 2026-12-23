@@ -20,6 +20,7 @@ const DURATION = '60s'
 
 export const options = {
     tags: { testid: 'registerBillingReceiptFile', serverUrl: __ENV.BASE_URL },
+    setupTimeout: '180s',
     scenarios: {
         registerBillingReceiptFile: {
             exec: 'registerBillingReceiptFileCase',

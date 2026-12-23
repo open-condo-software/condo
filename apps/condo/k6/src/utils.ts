@@ -125,10 +125,12 @@ const getOrganizationEmployeeId = (data) => sendAuthorizedRequest(data, {
     variables: { where: { organization: { id: data.organizationId } } },
 })
 
-const getOrganizationEmployees = (token, where) => sendAuthorizedRequest({ token }, {
+const ORGANIZATION_EMPLOYEES_PAGE_SIZE = 100
+
+const getOrganizationEmployees = (token, where, first = ORGANIZATION_EMPLOYEES_PAGE_SIZE, skip = 0) => sendAuthorizedRequest({ token }, {
     operationName: 'getList',
-    query: 'query getList($where:OrganizationEmployeeWhereInput){allOrganizationEmployees(where:$where, first: 100){ id user { id } }}',
-    variables: { where },
+    query: 'query getList($where:OrganizationEmployeeWhereInput, $first: Int, $skip: Int){allOrganizationEmployees(where:$where, first: $first, skip: $skip){ id user { id } }}',
+    variables: { where, first, skip },
 })
 
 const signInAsUser = (token, userId) => sendAuthorizedRequest({ token }, {
