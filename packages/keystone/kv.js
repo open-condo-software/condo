@@ -120,8 +120,8 @@ function getKVClient (name = 'default', purpose = 'regular', opts = { kvOptions:
             // NOTE: ioredis Cluster strips db from startup node entries and stays on db 0.
             // Read db from JSON first, then pass it through redisOptions so node sockets SELECT it.
             const clusterOptions = {
-                connectionName: clientKey,
                 redisOptions: {
+                    connectionName: clientKey,
                     ...opts.kvOptions,
                     db: resolveClusterDb(kvUrl),
                 },
