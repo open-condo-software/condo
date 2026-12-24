@@ -248,7 +248,20 @@ class OIDCMiddleware {
                 })
             }
         })
-        app.use('/oidc', _corsMiddleware, _residentAppProxyMiddleware, provider.callback())
+        // NOTE: OAuth/OIDC clients (e.g. MCP clients) discover the authorization server
+        // by the issuer root URL, but the provider is mounted at /oidc.
+        // Expose the discovery document at the root-level well-known paths as well.
+        // The originalUrl rewrite makes the provider generate endpoint URLs with the /oidc prefix
+        const oidcProviderCallback = provider.callback()
+        const serveRootDiscoveryDocument = (req, res, next) => {
+            req.originalUrl = '/oidc/.well-known/openid-configuration'
+            req.url = '/.well-known/openid-configuration'
+            oidcProviderCallback(req, res, next)
+        }
+        app.get('/.well-known/openid-configuration', serveRootDiscoveryDocument)
+        app.get('/.well-known/oauth-authorization-server', serveRootDiscoveryDocument)
+
+        app.use('/oidc', _corsMiddleware, _residentAppProxyMiddleware, oidcProviderCallback)
         
         return app
     }

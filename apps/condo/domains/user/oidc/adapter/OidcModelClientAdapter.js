@@ -161,7 +161,10 @@ class OidcModelClientAdapter {
          * - iat {number} - timestamp of the replay object cache's creation
          */
         const expiresAt = expiresIn ? new Date(Date.now() + expiresIn * 1000) : undefined
-        const { isEnabled, ...clientPayload } = payload
+        const { isEnabled: payloadIsEnabled, ...clientPayload } = payload
+        // NOTE: clients registered via Dynamic Client Registration don't have isEnabled in payload.
+        // They must be usable right after registration, so we enable them by default
+        const isEnabled = payloadIsEnabled === undefined ? true : payloadIsEnabled
         const dvAndSender = {
             dv: 1,
             sender: {
@@ -173,7 +176,10 @@ class OidcModelClientAdapter {
         if (!item) {
             return await OidcClient.create(this.context, { ...dvAndSender, clientId: id, payload: clientPayload, isEnabled, expiresAt })
         } else {
-            return await OidcClient.update(this.context, item.id, { ...dvAndSender, clientId: id, payload: clientPayload, isEnabled, expiresAt })
+            const updateData = { ...dvAndSender, clientId: id, payload: clientPayload, expiresAt }
+            // NOTE: don't reset isEnabled on update if it's not provided, so manually disabled clients stay disabled
+            if (payloadIsEnabled !== undefined) updateData.isEnabled = payloadIsEnabled
+            return await OidcClient.update(this.context, item.id, updateData)
         }
     }
 
