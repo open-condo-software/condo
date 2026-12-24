@@ -144,10 +144,10 @@ describe('Key value adapter database selection', () => {
     })
 
     test('standalone client keeps database number from URL path', async () => {
-        const standaloneUrl = resolveStandaloneTestUrl(3)
-        if (!standaloneUrl) return
+        const configuredStandaloneUrl = resolveStandaloneTestUrl(3)
+        const standaloneUrl = configuredStandaloneUrl || 'redis://standalone.invalid:6379/3'
 
-        if (OLD_ENV.KV_URL) {
+        if (OLD_ENV.KV_URL && configuredStandaloneUrl) {
             process.env.KV_URL = standaloneUrl
         } else {
             process.env.REDIS_URL = standaloneUrl
@@ -156,12 +156,17 @@ describe('Key value adapter database selection', () => {
         jest.resetModules()
 
         const { getKVClient } = require('./kv')
-        const standaloneClient = trackClient(getKVClient('standaloneDbSelect'))
+        const standaloneClient = trackClient(getKVClient('standaloneDbSelect', 'regular', {
+            kvOptions: { lazyConnect: true },
+        }))
         const key = `standalone-db:${faker.datatype.string(12)}`
+
+        expect(standaloneClient.options.db).toEqual(3)
+
+        if (!configuredStandaloneUrl) return
 
         try {
             await standaloneClient.set(key, 'db3')
-            expect(standaloneClient.options.db).toEqual(3)
             expect(await standaloneClient.get(key)).toEqual('db3')
         } finally {
             try {
@@ -170,5 +175,16 @@ describe('Key value adapter database selection', () => {
                 standaloneClient.disconnect()
             }
         }
+    })
+
+    test('cluster client rejects non numeric db values from node JSON', () => {
+        delete process.env.KV_URL
+        process.env.REDIS_URL = JSON.stringify([
+            { 'port': 7001, 'host': '127.0.0.1', 'db': true },
+        ])
+        jest.resetModules()
+
+        const { getKVClient } = require('./kv')
+        expect(() => getKVClient('clusterDbInvalid')).toThrow(/Invalid cluster db value/)
     })
 })

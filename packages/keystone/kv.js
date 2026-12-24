@@ -62,6 +62,10 @@ function resolveClusterDb (nodes) {
             continue
         }
 
+        if (typeof node.db !== 'number' && !(typeof node.db === 'string' && /^\d+$/.test(node.db))) {
+            throw new Error(`Invalid cluster db value "${node.db}". Expected a non-negative integer`)
+        }
+
         const db = Number(node.db)
         if (!Number.isInteger(db) || db < 0) {
             throw new Error(`Invalid cluster db value "${node.db}". Expected a non-negative integer`)
