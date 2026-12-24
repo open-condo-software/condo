@@ -21,6 +21,7 @@ making it an ideal platform for property management companies and those servicin
 - [Contributing](/docs/contributing.md)
 - [Migration guides](/docs/migration.md)
 - [Deploying](/docs/deploy.md)
+- [NestPlot](https://nestplot.com) - Operator software for property management, self-storage, parking and RV/boat — tenants pay you directly through your own Stripe (0% platform fee).
 
 ## Getting started
 
