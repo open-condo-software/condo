@@ -43,6 +43,45 @@ const getKVPrefix = () => {
 const PREFIX = getKVPrefix()
 
 /**
+ * Read numbered database from cluster node JSON before ioredis Cluster init.
+ * ioredis strips `db` from startup node entries, so the value is passed later via redisOptions.db.
+ * Standalone URLs keep the DB index from the URL path.
+ *
+ * @param {Array} nodes
+ * @return {number}
+ */
+function resolveClusterDb (nodes) {
+    if (!Array.isArray(nodes)) {
+        throw new Error('Cluster KV URL must be a JSON array of nodes')
+    }
+
+    let resolvedDb
+
+    for (const node of nodes) {
+        if (!node || typeof node !== 'object' || node.db === undefined || node.db === null || node.db === '') {
+            continue
+        }
+
+        if (typeof node.db !== 'number' && !(typeof node.db === 'string' && /^\d+$/.test(node.db))) {
+            throw new Error(`Invalid cluster db value "${node.db}". Expected a non-negative integer`)
+        }
+
+        const db = Number(node.db)
+        if (!Number.isInteger(db) || db < 0) {
+            throw new Error(`Invalid cluster db value "${node.db}". Expected a non-negative integer`)
+        }
+
+        if (resolvedDb === undefined) {
+            resolvedDb = db
+        } else if (resolvedDb !== db) {
+            throw new Error(`Cluster nodes must use the same db, got ${resolvedDb} and ${db}`)
+        }
+    }
+
+    return resolvedDb === undefined ? 0 : resolvedDb
+}
+
+/**
  * If you really need to use key-value storage client then you should use this function!
  *
  * @param {string} name -- name of key-value storage client or the task purpose (we can use a different KV_URL for each name)
@@ -76,10 +115,24 @@ function getKVClient (name = 'default', purpose = 'regular', opts = { kvOptions:
         // BUILD STEP! OR SOME CASE WITH REDIS_URL=undefined
         if (kvUrl === 'undefined') return undefined
 
-        const clientOptions = { connectionName: clientKey, ...opts.kvOptions }
-        if (!opts.ignorePrefix) clientOptions['keyPrefix'] = PREFIX
-
-        const client = typeof kvUrl === 'string' ? new IORedis(kvUrl, clientOptions) : new IORedis.Cluster(kvUrl, clientOptions)
+        let client
+        if (typeof kvUrl === 'string') {
+            const clientOptions = { connectionName: clientKey, ...opts.kvOptions }
+            if (!opts.ignorePrefix) clientOptions['keyPrefix'] = PREFIX
+            client = new IORedis(kvUrl, clientOptions)
+        } else {
+            // NOTE: ioredis Cluster strips db from startup node entries and stays on db 0.
+            // Read db from JSON first, then pass it through redisOptions so node sockets SELECT it.
+            const clusterOptions = {
+                redisOptions: {
+                    connectionName: clientKey,
+                    ...opts.kvOptions,
+                    db: resolveClusterDb(kvUrl),
+                },
+            }
+            if (!opts.ignorePrefix) clusterOptions['keyPrefix'] = PREFIX
+            client = new IORedis.Cluster(kvUrl, clusterOptions)
+        }
 
         client.on('connect', () => logger.info({ msg: 'connect', entity: 'IORedis', entityId: clientKey }))
         client.on('close', () => logger.info({ msg: 'close', entity: 'IORedis', entityId: clientKey }))

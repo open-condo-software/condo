@@ -21,6 +21,8 @@ describe('Key value adapter', () => {
     })
 
     afterAll(async () => {
+        client.on('error', () => undefined)
+        nonPrefixedClient.on('error', () => undefined)
         await client.disconnect()
         await nonPrefixedClient.disconnect()
     })
@@ -32,7 +34,8 @@ describe('Key value adapter', () => {
     test('kv client should resolve cluster specific url', () => {
         const kvUrl = process.env.KV_URL || process.env.REDIS_URL
 
-        expect(client).toHaveProperty('isCluster', !kvUrl.startsWith('redis') || !kvUrl.startsWith('valkey'))
+        const isStandalone = typeof kvUrl === 'string' && (kvUrl.startsWith('redis') || kvUrl.startsWith('valkey'))
+        expect(Boolean(client.isCluster)).toBe(!isStandalone)
     })
 
     test('prefix should be the name of root package json', () => {
@@ -80,5 +83,108 @@ describe('Key value adapter', () => {
 
         const expiredKey = await client.keys('testList')
         expect(expiredKey).toHaveLength(0)
+    })
+})
+
+describe('Key value adapter database selection', () => {
+    const OLD_ENV = JSON.parse(JSON.stringify(process.env))
+    const CLUSTER_URL = JSON.stringify([{ 'port': 7001, 'host': '127.0.0.1' }, { 'port': 7002, 'host': '127.0.0.1' }, { 'port': 7003, 'host': '127.0.0.1' }])
+    const clients = []
+
+    const trackClient = (kvClient) => {
+        kvClient.on('error', () => undefined)
+        clients.push(kvClient)
+        return kvClient
+    }
+
+    const resolveStandaloneTestUrl = (db) => {
+        const configuredUrl = OLD_ENV.KV_URL || OLD_ENV.REDIS_URL
+        if (typeof configuredUrl !== 'string') return null
+        if (!configuredUrl.startsWith('redis') && !configuredUrl.startsWith('valkey')) return null
+
+        const parsedUrl = new URL(configuredUrl)
+        parsedUrl.pathname = `/${db}`
+        return parsedUrl.toString()
+    }
+
+    afterEach(() => {
+        while (clients.length) {
+            const kvClient = clients.pop()
+            kvClient.disconnect()
+        }
+        process.env = { ...OLD_ENV }
+        jest.resetModules()
+    })
+
+    test('cluster client uses redisOptions.db from node JSON', () => {
+        delete process.env.KV_URL
+        process.env.REDIS_URL = JSON.stringify([
+            { 'port': 7001, 'host': '127.0.0.1', 'db': 5 },
+            { 'port': 7002, 'host': '127.0.0.1', 'db': 5 },
+            { 'port': 7003, 'host': '127.0.0.1', 'db': 5 },
+        ])
+        jest.resetModules()
+
+        const { getKVClient } = require('./kv')
+        const clusterClient = trackClient(getKVClient('clusterDbSelect'))
+
+        expect(clusterClient.isCluster).toBe(true)
+        expect(clusterClient.options.redisOptions.db).toEqual(5)
+    })
+
+    test('cluster client defaults redisOptions.db to 0 when node JSON has no db', () => {
+        delete process.env.KV_URL
+        process.env.REDIS_URL = CLUSTER_URL
+        jest.resetModules()
+
+        const { getKVClient } = require('./kv')
+        const clusterClient = trackClient(getKVClient('clusterDbDefault'))
+
+        expect(clusterClient.options.redisOptions.db).toEqual(0)
+    })
+
+    test('standalone client keeps database number from URL path', async () => {
+        const configuredStandaloneUrl = resolveStandaloneTestUrl(3)
+        const standaloneUrl = configuredStandaloneUrl || 'redis://standalone.invalid:6379/3'
+
+        if (OLD_ENV.KV_URL && configuredStandaloneUrl) {
+            process.env.KV_URL = standaloneUrl
+        } else {
+            process.env.REDIS_URL = standaloneUrl
+            delete process.env.KV_URL
+        }
+        jest.resetModules()
+
+        const { getKVClient } = require('./kv')
+        const standaloneClient = trackClient(getKVClient('standaloneDbSelect', 'regular', {
+            kvOptions: { lazyConnect: true },
+        }))
+        const key = `standalone-db:${faker.datatype.string(12)}`
+
+        expect(standaloneClient.options.db).toEqual(3)
+
+        if (!configuredStandaloneUrl) return
+
+        try {
+            await standaloneClient.set(key, 'db3')
+            expect(await standaloneClient.get(key)).toEqual('db3')
+        } finally {
+            try {
+                await standaloneClient.del(key)
+            } finally {
+                standaloneClient.disconnect()
+            }
+        }
+    })
+
+    test('cluster client rejects non numeric db values from node JSON', () => {
+        delete process.env.KV_URL
+        process.env.REDIS_URL = JSON.stringify([
+            { 'port': 7001, 'host': '127.0.0.1', 'db': true },
+        ])
+        jest.resetModules()
+
+        const { getKVClient } = require('./kv')
+        expect(() => getKVClient('clusterDbInvalid')).toThrow(/Invalid cluster db value/)
     })
 })
