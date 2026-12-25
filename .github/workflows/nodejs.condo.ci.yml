@@ -25,7 +25,7 @@ concurrency:
 env:
   DOCKER_IMAGE: condo/condo-image:${{ github.event.pull_request.head.sha || github.sha }}
   DOCKER_IMAGE_FULL: ${{ secrets.DOCKER_REGISTRY }}/condo/condo-image:${{ github.event.pull_request.head.sha || github.sha }}
-  CONDO_TEST_SHARD_TOTAL: 20
+  CONDO_TEST_SHARD_TOTAL: ${{ vars.CI_RUNNER_MODE == 'vm' && (vars.CI_VM_SHARD_TOTAL || '2') || '20' }}
   PG_IMAGE_FULL: ${{ secrets.DOCKER_REGISTRY }}/doma/utils/postgres:16.8
   REDIS_IMAGE_FULL: ${{ secrets.DOCKER_REGISTRY }}/doma/utils/redis:6.2
   REF: ${{ github.event.pull_request.head.sha || github.ref }}
@@ -47,58 +47,14 @@ jobs:
   build-image:
     name: Build Docker Image
     needs: authorize
-    runs-on: build-runners
+    runs-on: ${{ vars.CI_RUNNER_MODE == 'vm' && (vars.CI_VM_BUILD_RUNNER || 'self-hosted') || 'build-runners' }}
     outputs:
       image_tag: ${{ github.event.pull_request.head.sha || github.sha }}
     steps:
-      - name: Prepare runner
+      - name: Install git
+        if: vars.CI_RUNNER_MODE != 'vm'
         run: |
           sudo apt update && sudo apt install -y git
-      - name: Set registry variables
-        run: |
-          ref="$(echo "${{ github.ref_name }}" | sed 's/[^a-zA-Z0-9]/-/g')"
-          echo "DOCKER_CACHE_FROM=type=registry,ref=${{ secrets.DOCKER_REGISTRY }}/condo/condo-image:${ref}" >> $GITHUB_ENV
-          echo "DOCKER_CACHE_TO=type=registry,ref=${{ secrets.DOCKER_REGISTRY }}/condo/condo-image:${ref},mode=max,image-manifest=true" >> $GITHUB_ENV
-
-      - name: Wait for dind to be ready
-        run: |
-          set -euo pipefail
-          cert_dir=/certs/client
-          deadline=$((SECONDS + 120))
-
-          echo "Waiting for Docker TLS certs in ${cert_dir}"
-          while true; do
-            if [[ -f "${cert_dir}/ca.pem" && -f "${cert_dir}/cert.pem" && -f "${cert_dir}/key.pem" ]]; then
-              echo "TLS certs are present"
-              break
-            fi
-            if (( SECONDS >= deadline )); then
-              echo "Timed out waiting for Docker TLS certs in ${cert_dir}" >&2
-              ls -la "${cert_dir}" >&2 || true
-              exit 1
-            fi
-            sleep 1
-          done
-
-          echo "Waiting for Docker daemon to accept connections"
-          while true; do
-            if docker info >/dev/null 2>&1; then
-              docker info
-              exit 0
-            fi
-            if (( SECONDS >= deadline )); then
-              echo "Timed out waiting for Docker daemon" >&2
-              docker info >&2 || true
-              exit 1
-            fi
-            sleep 1
-          done
-      - name: Login to cloud registry
-        uses: docker/login-action@v3
-        with:
-          registry: ${{ secrets.DOCKER_REGISTRY }}
-          username: ${{ secrets.SBERCLOUD_CR_USERNAME }}
-          password: ${{ secrets.SBERCLOUD_CR_PASSWORD }}
       - name: Checkout code
         uses: actions/checkout@v4
         with:
@@ -106,13 +62,31 @@ jobs:
           submodules: recursive
           ssh-key: ${{ secrets.SSH_DOCK_SERVER_PRIVATE_KEY }}
           ref: ${{ env.REF }}
+      - name: Prepare CI runner
+        uses: ./.github/actions/prepare-ci-runner
+        with:
+          runner_mode: ${{ vars.CI_RUNNER_MODE == 'vm' && 'vm' || 'scale-set' }}
+          install_git: 'true'
+          cleanup_before: 'true'
+      - name: Set registry variables
+        run: |
+          ref="$(echo "${{ github.ref_name }}" | sed 's/[^a-zA-Z0-9]/-/g')"
+          echo "DOCKER_CACHE_FROM=type=registry,ref=${{ secrets.DOCKER_REGISTRY }}/condo/condo-image:${ref}" >> $GITHUB_ENV
+          echo "DOCKER_CACHE_TO=type=registry,ref=${{ secrets.DOCKER_REGISTRY }}/condo/condo-image:${ref},mode=max,image-manifest=true" >> $GITHUB_ENV
+
+      - name: Login to cloud registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ secrets.DOCKER_REGISTRY }}
+          username: ${{ secrets.SBERCLOUD_CR_USERNAME }}
+          password: ${{ secrets.SBERCLOUD_CR_PASSWORD }}
       - name: Prune repo to filter out yarn.lock and package.json
         run: |
           bash bin/prune.sh
       - name: Setup context for Docker BuildX
         id: buildx-context
         run: |
-          docker context create builders
+          docker context inspect builders >/dev/null 2>&1 || docker context create builders
       - name: Setup Docker BuildX
         id: buildx
         uses: docker/setup-buildx-action@v3
@@ -152,6 +126,12 @@ jobs:
             *.log
             ./docker-logs
           retention-days: 2
+      - name: Cleanup CI runner
+        if: always() && vars.CI_RUNNER_MODE == 'vm'
+        uses: ./.github/actions/prepare-ci-runner
+        with:
+          runner_mode: vm
+          phase: cleanup
 
   # Start development deploy as soon as the image is pushed
   deploy-development:
@@ -426,46 +406,29 @@ jobs:
 
   run-address-service-tests:
     name: Address-Service Tests
-    runs-on: test-runners
+    runs-on: ${{ vars.CI_RUNNER_MODE == 'vm' && (vars.CI_VM_TEST_RUNNER || 'self-hosted') || 'test-runners' }}
     needs:
       - authorize
       - build-image
       - detect-changes
     if: ${{ needs.detect-changes.outputs.address-service == 'true' || needs.detect-changes.outputs.force-all == 'true' }}
     steps:
-      - name: Wait for dind to be ready
+      - name: Install git
+        if: vars.CI_RUNNER_MODE != 'vm'
         run: |
-          set -euo pipefail
-          cert_dir=/certs/client
-          deadline=$((SECONDS + 120))
-
-          echo "Waiting for Docker TLS certs in ${cert_dir}"
-          while true; do
-            if [[ -f "${cert_dir}/ca.pem" && -f "${cert_dir}/cert.pem" && -f "${cert_dir}/key.pem" ]]; then
-              echo "TLS certs are present"
-              break
-            fi
-            if (( SECONDS >= deadline )); then
-              echo "Timed out waiting for Docker TLS certs in ${cert_dir}" >&2
-              ls -la "${cert_dir}" >&2 || true
-              exit 1
-            fi
-            sleep 1
-          done
-
-          echo "Waiting for Docker daemon to accept connections"
-          while true; do
-            if docker info >/dev/null 2>&1; then
-              docker info
-              exit 0
-            fi
-            if (( SECONDS >= deadline )); then
-              echo "Timed out waiting for Docker daemon" >&2
-              docker info >&2 || true
-              exit 1
-            fi
-            sleep 1
-          done
+          sudo apt update && sudo apt install -y git
+      - name: Checkout CI runner action
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          ref: ${{ env.REF }}
+          persist-credentials: false
+      - name: Prepare CI runner
+        uses: ./.github/actions/prepare-ci-runner
+        with:
+          runner_mode: ${{ vars.CI_RUNNER_MODE == 'vm' && 'vm' || 'scale-set' }}
+          install_git: 'true'
+          cleanup_before: 'true'
 
       - name: Login to cloud registry
         uses: docker/login-action@v3
@@ -509,6 +472,13 @@ jobs:
           PROMETHEUS_PASSWORD: ${{ secrets.K6_PROMETHEUS_PASSWORD }}
           GH_REF_NAME: ${{ github.event.pull_request.head.ref || github.ref_name }}
 
+      - name: Cleanup CI runner
+        if: always() && vars.CI_RUNNER_MODE == 'vm'
+        uses: ./.github/actions/prepare-ci-runner
+        with:
+          runner_mode: vm
+          phase: cleanup
+
   generate-condo-test-shards:
     name: Generate Condo test shards
     needs: authorize
@@ -520,8 +490,9 @@ jobs:
       - name: Generate shard indexes
         id: generate
         env:
-          SHARD_TOTAL: ${{ env.CONDO_TEST_SHARD_TOTAL }}
+          SHARD_TOTAL: ${{ vars.CI_RUNNER_MODE == 'vm' && (vars.CI_VM_SHARD_TOTAL || '2') || '20' }}
         run: |
+          echo "Using shard total ${SHARD_TOTAL} for runner mode ${{ vars.CI_RUNNER_MODE || 'scale-set' }}"
           echo "ids=$(jq -c -n --argjson total "$SHARD_TOTAL" '[range(1; $total + 1)]')" >> "$GITHUB_OUTPUT"
           echo "total=$SHARD_TOTAL" >> "$GITHUB_OUTPUT"
 
@@ -534,58 +505,43 @@ jobs:
     strategy:
       # TODO: remove this back
       fail-fast: false
+      max-parallel: ${{ fromJSON(vars.CI_RUNNER_MODE == 'vm' && (vars.CI_VM_MAX_PARALLEL || '2') || needs.generate-condo-test-shards.outputs.total) }}
       matrix:
         shard_index: ${{ fromJSON(needs.generate-condo-test-shards.outputs.ids) }}
     uses: ./.github/workflows/_nodejs.condo.core.tests.yml
     with:
       shard_index: ${{ matrix.shard_index }}
       shard_total: ${{ fromJSON(needs.generate-condo-test-shards.outputs.total) }}
-      runs-on: test-runners
+      runs-on: ${{ vars.CI_RUNNER_MODE == 'vm' && (vars.CI_VM_TEST_RUNNER || 'self-hosted') || 'test-runners' }}
+      runner_mode: ${{ vars.CI_RUNNER_MODE == 'vm' && 'vm' || 'scale-set' }}
       image_tag: ${{ needs.build-image.outputs.image_tag }}
     secrets: inherit
 
   run-dev-portal-api-tests:
     name: Dev Portal API Tests
-    runs-on: test-runners
+    runs-on: ${{ vars.CI_RUNNER_MODE == 'vm' && (vars.CI_VM_TEST_RUNNER || 'self-hosted') || 'test-runners' }}
     needs:
       - authorize
       - build-image
       - detect-changes
     if: ${{ needs.detect-changes.outputs.dev-portal-api == 'true' || needs.detect-changes.outputs.force-all == 'true' }}
     steps:
-      - name: Wait for dind to be ready
+      - name: Install git
+        if: vars.CI_RUNNER_MODE != 'vm'
         run: |
-          set -euo pipefail
-          cert_dir=/certs/client
-          deadline=$((SECONDS + 120))
-
-          echo "Waiting for Docker TLS certs in ${cert_dir}"
-          while true; do
-            if [[ -f "${cert_dir}/ca.pem" && -f "${cert_dir}/cert.pem" && -f "${cert_dir}/key.pem" ]]; then
-              echo "TLS certs are present"
-              break
-            fi
-            if (( SECONDS >= deadline )); then
-              echo "Timed out waiting for Docker TLS certs in ${cert_dir}" >&2
-              ls -la "${cert_dir}" >&2 || true
-              exit 1
-            fi
-            sleep 1
-          done
-
-          echo "Waiting for Docker daemon to accept connections"
-          while true; do
-            if docker info >/dev/null 2>&1; then
-              docker info
-              exit 0
-            fi
-            if (( SECONDS >= deadline )); then
-              echo "Timed out waiting for Docker daemon" >&2
-              docker info >&2 || true
-              exit 1
-            fi
-            sleep 1
-          done
+          sudo apt update && sudo apt install -y git
+      - name: Checkout CI runner action
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          ref: ${{ env.REF }}
+          persist-credentials: false
+      - name: Prepare CI runner
+        uses: ./.github/actions/prepare-ci-runner
+        with:
+          runner_mode: ${{ vars.CI_RUNNER_MODE == 'vm' && 'vm' || 'scale-set' }}
+          install_git: 'true'
+          cleanup_before: 'true'
 
       - name: Login to cloud registry
         uses: docker/login-action@v3
@@ -647,48 +603,38 @@ jobs:
             ./docker-logs
           retention-days: 2
 
+      - name: Cleanup CI runner
+        if: always() && vars.CI_RUNNER_MODE == 'vm'
+        uses: ./.github/actions/prepare-ci-runner
+        with:
+          runner_mode: vm
+          phase: cleanup
+
   run-eps-tests:
     name: EPS Tests
-    runs-on: test-runners
+    runs-on: ${{ vars.CI_RUNNER_MODE == 'vm' && (vars.CI_VM_TEST_RUNNER || 'self-hosted') || 'test-runners' }}
     needs:
       - authorize
       - build-image
       - detect-changes
     if: ${{ needs.detect-changes.outputs.eps == 'true' || needs.detect-changes.outputs.force-all == 'true' }}
     steps:
-      - name: Wait for dind to be ready
+      - name: Install git
+        if: vars.CI_RUNNER_MODE != 'vm'
         run: |
-          set -euo pipefail
-          cert_dir=/certs/client
-          deadline=$((SECONDS + 120))
-
-          echo "Waiting for Docker TLS certs in ${cert_dir}"
-          while true; do
-            if [[ -f "${cert_dir}/ca.pem" && -f "${cert_dir}/cert.pem" && -f "${cert_dir}/key.pem" ]]; then
-              echo "TLS certs are present"
-              break
-            fi
-            if (( SECONDS >= deadline )); then
-              echo "Timed out waiting for Docker TLS certs in ${cert_dir}" >&2
-              ls -la "${cert_dir}" >&2 || true
-              exit 1
-            fi
-            sleep 1
-          done
-
-          echo "Waiting for Docker daemon to accept connections"
-          while true; do
-            if docker info >/dev/null 2>&1; then
-              docker info
-              exit 0
-            fi
-            if (( SECONDS >= deadline )); then
-              echo "Timed out waiting for Docker daemon" >&2
-              docker info >&2 || true
-              exit 1
-            fi
-            sleep 1
-          done
+          sudo apt update && sudo apt install -y git
+      - name: Checkout CI runner action
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          ref: ${{ env.REF }}
+          persist-credentials: false
+      - name: Prepare CI runner
+        uses: ./.github/actions/prepare-ci-runner
+        with:
+          runner_mode: ${{ vars.CI_RUNNER_MODE == 'vm' && 'vm' || 'scale-set' }}
+          install_git: 'true'
+          cleanup_before: 'true'
 
       - name: Login to cloud registry
         uses: docker/login-action@v3
@@ -733,48 +679,38 @@ jobs:
           PROMETHEUS_PASSWORD: ${{ secrets.K6_PROMETHEUS_PASSWORD }}
           GH_REF_NAME: ${{ github.event.pull_request.head.ref || github.ref_name }}
 
+      - name: Cleanup CI runner
+        if: always() && vars.CI_RUNNER_MODE == 'vm'
+        uses: ./.github/actions/prepare-ci-runner
+        with:
+          runner_mode: vm
+          phase: cleanup
+
   run-meter-importer-tests:
     name: Meter-importer Tests
-    runs-on: test-runners
+    runs-on: ${{ vars.CI_RUNNER_MODE == 'vm' && (vars.CI_VM_TEST_RUNNER || 'self-hosted') || 'test-runners' }}
     needs:
       - authorize
       - build-image
       - detect-changes
     if: ${{ needs.detect-changes.outputs.meter-importer == 'true' || needs.detect-changes.outputs.force-all == 'true' }}
     steps:
-      - name: Wait for dind to be ready
+      - name: Install git
+        if: vars.CI_RUNNER_MODE != 'vm'
         run: |
-          set -euo pipefail
-          cert_dir=/certs/client
-          deadline=$((SECONDS + 120))
-
-          echo "Waiting for Docker TLS certs in ${cert_dir}"
-          while true; do
-            if [[ -f "${cert_dir}/ca.pem" && -f "${cert_dir}/cert.pem" && -f "${cert_dir}/key.pem" ]]; then
-              echo "TLS certs are present"
-              break
-            fi
-            if (( SECONDS >= deadline )); then
-              echo "Timed out waiting for Docker TLS certs in ${cert_dir}" >&2
-              ls -la "${cert_dir}" >&2 || true
-              exit 1
-            fi
-            sleep 1
-          done
-
-          echo "Waiting for Docker daemon to accept connections"
-          while true; do
-            if docker info >/dev/null 2>&1; then
-              docker info
-              exit 0
-            fi
-            if (( SECONDS >= deadline )); then
-              echo "Timed out waiting for Docker daemon" >&2
-              docker info >&2 || true
-              exit 1
-            fi
-            sleep 1
-          done
+          sudo apt update && sudo apt install -y git
+      - name: Checkout CI runner action
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          ref: ${{ env.REF }}
+          persist-credentials: false
+      - name: Prepare CI runner
+        uses: ./.github/actions/prepare-ci-runner
+        with:
+          runner_mode: ${{ vars.CI_RUNNER_MODE == 'vm' && 'vm' || 'scale-set' }}
+          install_git: 'true'
+          cleanup_before: 'true'
 
       - name: Login to cloud registry
         uses: docker/login-action@v3
@@ -819,48 +755,38 @@ jobs:
           PROMETHEUS_PASSWORD: ${{ secrets.K6_PROMETHEUS_PASSWORD }}
           GH_REF_NAME: ${{ github.event.pull_request.head.ref || github.ref_name }}
 
+      - name: Cleanup CI runner
+        if: always() && vars.CI_RUNNER_MODE == 'vm'
+        uses: ./.github/actions/prepare-ci-runner
+        with:
+          runner_mode: vm
+          phase: cleanup
+
   run-pos-integration-tests:
     name: Pos-integration Tests
-    runs-on: test-runners
+    runs-on: ${{ vars.CI_RUNNER_MODE == 'vm' && (vars.CI_VM_TEST_RUNNER || 'self-hosted') || 'test-runners' }}
     needs:
       - authorize
       - build-image
       - detect-changes
     if: ${{ needs.detect-changes.outputs.pos-integration == 'true' || needs.detect-changes.outputs.force-all == 'true' }}
     steps:
-      - name: Wait for dind to be ready
+      - name: Install git
+        if: vars.CI_RUNNER_MODE != 'vm'
         run: |
-          set -euo pipefail
-          cert_dir=/certs/client
-          deadline=$((SECONDS + 120))
-
-          echo "Waiting for Docker TLS certs in ${cert_dir}"
-          while true; do
-            if [[ -f "${cert_dir}/ca.pem" && -f "${cert_dir}/cert.pem" && -f "${cert_dir}/key.pem" ]]; then
-              echo "TLS certs are present"
-              break
-            fi
-            if (( SECONDS >= deadline )); then
-              echo "Timed out waiting for Docker TLS certs in ${cert_dir}" >&2
-              ls -la "${cert_dir}" >&2 || true
-              exit 1
-            fi
-            sleep 1
-          done
-
-          echo "Waiting for Docker daemon to accept connections"
-          while true; do
-            if docker info >/dev/null 2>&1; then
-              docker info
-              exit 0
-            fi
-            if (( SECONDS >= deadline )); then
-              echo "Timed out waiting for Docker daemon" >&2
-              docker info >&2 || true
-              exit 1
-            fi
-            sleep 1
-          done
+          sudo apt update && sudo apt install -y git
+      - name: Checkout CI runner action
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          ref: ${{ env.REF }}
+          persist-credentials: false
+      - name: Prepare CI runner
+        uses: ./.github/actions/prepare-ci-runner
+        with:
+          runner_mode: ${{ vars.CI_RUNNER_MODE == 'vm' && 'vm' || 'scale-set' }}
+          install_git: 'true'
+          cleanup_before: 'true'
 
       - name: Login to cloud registry
         uses: docker/login-action@v3
@@ -905,48 +831,38 @@ jobs:
           PROMETHEUS_PASSWORD: ${{ secrets.K6_PROMETHEUS_PASSWORD }}
           GH_REF_NAME: ${{ github.event.pull_request.head.ref || github.ref_name }}
 
+      - name: Cleanup CI runner
+        if: always() && vars.CI_RUNNER_MODE == 'vm'
+        uses: ./.github/actions/prepare-ci-runner
+        with:
+          runner_mode: vm
+          phase: cleanup
+
   run-accruals-gateway-tests:
     name: Accruals-gateway Tests
-    runs-on: test-runners
+    runs-on: ${{ vars.CI_RUNNER_MODE == 'vm' && (vars.CI_VM_TEST_RUNNER || 'self-hosted') || 'test-runners' }}
     needs:
       - authorize
       - build-image
       - detect-changes
     if: ${{ needs.detect-changes.outputs.accruals-gateway == 'true' || needs.detect-changes.outputs.force-all == 'true' }}
     steps:
-      - name: Wait for dind to be ready
+      - name: Install git
+        if: vars.CI_RUNNER_MODE != 'vm'
         run: |
-          set -euo pipefail
-          cert_dir=/certs/client
-          deadline=$((SECONDS + 120))
-
-          echo "Waiting for Docker TLS certs in ${cert_dir}"
-          while true; do
-            if [[ -f "${cert_dir}/ca.pem" && -f "${cert_dir}/cert.pem" && -f "${cert_dir}/key.pem" ]]; then
-              echo "TLS certs are present"
-              break
-            fi
-            if (( SECONDS >= deadline )); then
-              echo "Timed out waiting for Docker TLS certs in ${cert_dir}" >&2
-              ls -la "${cert_dir}" >&2 || true
-              exit 1
-            fi
-            sleep 1
-          done
-
-          echo "Waiting for Docker daemon to accept connections"
-          while true; do
-            if docker info >/dev/null 2>&1; then
-              docker info
-              exit 0
-            fi
-            if (( SECONDS >= deadline )); then
-              echo "Timed out waiting for Docker daemon" >&2
-              docker info >&2 || true
-              exit 1
-            fi
-            sleep 1
-          done
+          sudo apt update && sudo apt install -y git
+      - name: Checkout CI runner action
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          ref: ${{ env.REF }}
+          persist-credentials: false
+      - name: Prepare CI runner
+        uses: ./.github/actions/prepare-ci-runner
+        with:
+          runner_mode: ${{ vars.CI_RUNNER_MODE == 'vm' && 'vm' || 'scale-set' }}
+          install_git: 'true'
+          cleanup_before: 'true'
 
       - name: Login to cloud registry
         uses: docker/login-action@5e57cd118135c172c3672efd75eb46360885c0ef
@@ -991,48 +907,38 @@ jobs:
           PROMETHEUS_PASSWORD: ${{ secrets.K6_PROMETHEUS_PASSWORD }}
           GH_REF_NAME: ${{ github.event.pull_request.head.ref || github.ref_name }}
 
+      - name: Cleanup CI runner
+        if: always() && vars.CI_RUNNER_MODE == 'vm'
+        uses: ./.github/actions/prepare-ci-runner
+        with:
+          runner_mode: vm
+          phase: cleanup
+
   run-external-api-tests:
     name: External API Tests
-    runs-on: test-runners
+    runs-on: ${{ vars.CI_RUNNER_MODE == 'vm' && (vars.CI_VM_TEST_RUNNER || 'self-hosted') || 'test-runners' }}
     needs:
       - authorize
       - build-image
       - detect-changes
     if: ${{ needs.detect-changes.outputs.external-api == 'true' || needs.detect-changes.outputs.force-all == 'true' }}
     steps:
-      - name: Wait for dind to be ready
+      - name: Install git
+        if: vars.CI_RUNNER_MODE != 'vm'
         run: |
-          set -euo pipefail
-          cert_dir=/certs/client
-          deadline=$((SECONDS + 120))
-
-          echo "Waiting for Docker TLS certs in ${cert_dir}"
-          while true; do
-            if [[ -f "${cert_dir}/ca.pem" && -f "${cert_dir}/cert.pem" && -f "${cert_dir}/key.pem" ]]; then
-              echo "TLS certs are present"
-              break
-            fi
-            if (( SECONDS >= deadline )); then
-              echo "Timed out waiting for Docker TLS certs in ${cert_dir}" >&2
-              ls -la "${cert_dir}" >&2 || true
-              exit 1
-            fi
-            sleep 1
-          done
-
-          echo "Waiting for Docker daemon to accept connections"
-          while true; do
-            if docker info >/dev/null 2>&1; then
-              docker info
-              exit 0
-            fi
-            if (( SECONDS >= deadline )); then
-              echo "Timed out waiting for Docker daemon" >&2
-              docker info >&2 || true
-              exit 1
-            fi
-            sleep 1
-          done
+          sudo apt update && sudo apt install -y git
+      - name: Checkout CI runner action
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          ref: ${{ env.REF }}
+          persist-credentials: false
+      - name: Prepare CI runner
+        uses: ./.github/actions/prepare-ci-runner
+        with:
+          runner_mode: ${{ vars.CI_RUNNER_MODE == 'vm' && 'vm' || 'scale-set' }}
+          install_git: 'true'
+          cleanup_before: 'true'
 
       - name: Login to cloud registry
         uses: docker/login-action@v3
@@ -1072,6 +978,13 @@ jobs:
           PROMETHEUS_USER: ${{ secrets.K6_PROMETHEUS_USER }}
           PROMETHEUS_PASSWORD: ${{ secrets.K6_PROMETHEUS_PASSWORD }}
           GH_REF_NAME: ${{ github.event.pull_request.head.ref || github.ref_name }}
+
+      - name: Cleanup CI runner
+        if: always() && vars.CI_RUNNER_MODE == 'vm'
+        uses: ./.github/actions/prepare-ci-runner
+        with:
+          runner_mode: vm
+          phase: cleanup
 
   run-migrator-tests:
     name: Migrator Tests
@@ -1129,46 +1042,29 @@ jobs:
 
   run-rb-tests:
     name: RB Tests
-    runs-on: test-runners
+    runs-on: ${{ vars.CI_RUNNER_MODE == 'vm' && (vars.CI_VM_TEST_RUNNER || 'self-hosted') || 'test-runners' }}
     needs:
       - authorize
       - build-image
       - detect-changes
     if: ${{ needs.detect-changes.outputs.rb == 'true' || needs.detect-changes.outputs.force-all == 'true' }}
     steps:
-      - name: Wait for dind to be ready
+      - name: Install git
+        if: vars.CI_RUNNER_MODE != 'vm'
         run: |
-          set -euo pipefail
-          cert_dir=/certs/client
-          deadline=$((SECONDS + 120))
-
-          echo "Waiting for Docker TLS certs in ${cert_dir}"
-          while true; do
-            if [[ -f "${cert_dir}/ca.pem" && -f "${cert_dir}/cert.pem" && -f "${cert_dir}/key.pem" ]]; then
-              echo "TLS certs are present"
-              break
-            fi
-            if (( SECONDS >= deadline )); then
-              echo "Timed out waiting for Docker TLS certs in ${cert_dir}" >&2
-              ls -la "${cert_dir}" >&2 || true
-              exit 1
-            fi
-            sleep 1
-          done
-
-          echo "Waiting for Docker daemon to accept connections"
-          while true; do
-            if docker info >/dev/null 2>&1; then
-              docker info
-              exit 0
-            fi
-            if (( SECONDS >= deadline )); then
-              echo "Timed out waiting for Docker daemon" >&2
-              docker info >&2 || true
-              exit 1
-            fi
-            sleep 1
-          done
+          sudo apt update && sudo apt install -y git
+      - name: Checkout CI runner action
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          ref: ${{ env.REF }}
+          persist-credentials: false
+      - name: Prepare CI runner
+        uses: ./.github/actions/prepare-ci-runner
+        with:
+          runner_mode: ${{ vars.CI_RUNNER_MODE == 'vm' && 'vm' || 'scale-set' }}
+          install_git: 'true'
+          cleanup_before: 'true'
 
       - name: Login to cloud registry
         uses: docker/login-action@v3
@@ -1213,48 +1109,38 @@ jobs:
           PROMETHEUS_PASSWORD: ${{ secrets.K6_PROMETHEUS_PASSWORD }}
           GH_REF_NAME: ${{ github.event.pull_request.head.ref || github.ref_name }}
 
+      - name: Cleanup CI runner
+        if: always() && vars.CI_RUNNER_MODE == 'vm'
+        uses: ./.github/actions/prepare-ci-runner
+        with:
+          runner_mode: vm
+          phase: cleanup
+
   run-registry-tests:
     name: Registry-importer Tests
-    runs-on: test-runners
+    runs-on: ${{ vars.CI_RUNNER_MODE == 'vm' && (vars.CI_VM_TEST_RUNNER || 'self-hosted') || 'test-runners' }}
     needs:
       - authorize
       - build-image
       - detect-changes
     if: ${{ needs.detect-changes.outputs.registry-importer == 'true' || needs.detect-changes.outputs.force-all == 'true' }}
     steps:
-      - name: Wait for dind to be ready
+      - name: Install git
+        if: vars.CI_RUNNER_MODE != 'vm'
         run: |
-          set -euo pipefail
-          cert_dir=/certs/client
-          deadline=$((SECONDS + 120))
-
-          echo "Waiting for Docker TLS certs in ${cert_dir}"
-          while true; do
-            if [[ -f "${cert_dir}/ca.pem" && -f "${cert_dir}/cert.pem" && -f "${cert_dir}/key.pem" ]]; then
-              echo "TLS certs are present"
-              break
-            fi
-            if (( SECONDS >= deadline )); then
-              echo "Timed out waiting for Docker TLS certs in ${cert_dir}" >&2
-              ls -la "${cert_dir}" >&2 || true
-              exit 1
-            fi
-            sleep 1
-          done
-
-          echo "Waiting for Docker daemon to accept connections"
-          while true; do
-            if docker info >/dev/null 2>&1; then
-              docker info
-              exit 0
-            fi
-            if (( SECONDS >= deadline )); then
-              echo "Timed out waiting for Docker daemon" >&2
-              docker info >&2 || true
-              exit 1
-            fi
-            sleep 1
-          done
+          sudo apt update && sudo apt install -y git
+      - name: Checkout CI runner action
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          ref: ${{ env.REF }}
+          persist-credentials: false
+      - name: Prepare CI runner
+        uses: ./.github/actions/prepare-ci-runner
+        with:
+          runner_mode: ${{ vars.CI_RUNNER_MODE == 'vm' && 'vm' || 'scale-set' }}
+          install_git: 'true'
+          cleanup_before: 'true'
 
       - name: Login to cloud registry
         uses: docker/login-action@v3
@@ -1300,6 +1186,13 @@ jobs:
           PROMETHEUS_PASSWORD: ${{ secrets.K6_PROMETHEUS_PASSWORD }}
           GH_REF_NAME: ${{ github.event.pull_request.head.ref || github.ref_name }}
 
+      - name: Cleanup CI runner
+        if: always() && vars.CI_RUNNER_MODE == 'vm'
+        uses: ./.github/actions/prepare-ci-runner
+        with:
+          runner_mode: vm
+          phase: cleanup
+
   run-resident-app-tests:
     name: Resident App Tests
     runs-on: ubuntu-22.04
@@ -1333,46 +1226,29 @@ jobs:
 
   run-ecom-gateway-tests:
     name: ecom-gateway Tests
-    runs-on: test-runners
+    runs-on: ${{ vars.CI_RUNNER_MODE == 'vm' && (vars.CI_VM_TEST_RUNNER || 'self-hosted') || 'test-runners' }}
     needs:
       - authorize
       - build-image
       - detect-changes
     if: ${{ needs.detect-changes.outputs.ecom-gateway == 'true' || needs.detect-changes.outputs.force-all == 'true' }}
     steps:
-      - name: Wait for dind to be ready
+      - name: Install git
+        if: vars.CI_RUNNER_MODE != 'vm'
         run: |
-          set -euo pipefail
-          cert_dir=/certs/client
-          deadline=$((SECONDS + 120))
-
-          echo "Waiting for Docker TLS certs in ${cert_dir}"
-          while true; do
-            if [[ -f "${cert_dir}/ca.pem" && -f "${cert_dir}/cert.pem" && -f "${cert_dir}/key.pem" ]]; then
-              echo "TLS certs are present"
-              break
-            fi
-            if (( SECONDS >= deadline )); then
-              echo "Timed out waiting for Docker TLS certs in ${cert_dir}" >&2
-              ls -la "${cert_dir}" >&2 || true
-              exit 1
-            fi
-            sleep 1
-          done
-
-          echo "Waiting for Docker daemon to accept connections"
-          while true; do
-            if docker info >/dev/null 2>&1; then
-              docker info
-              exit 0
-            fi
-            if (( SECONDS >= deadline )); then
-              echo "Timed out waiting for Docker daemon" >&2
-              docker info >&2 || true
-              exit 1
-            fi
-            sleep 1
-          done
+          sudo apt update && sudo apt install -y git
+      - name: Checkout CI runner action
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          ref: ${{ env.REF }}
+          persist-credentials: false
+      - name: Prepare CI runner
+        uses: ./.github/actions/prepare-ci-runner
+        with:
+          runner_mode: ${{ vars.CI_RUNNER_MODE == 'vm' && 'vm' || 'scale-set' }}
+          install_git: 'true'
+          cleanup_before: 'true'
 
       - name: Login to cloud registry
         uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9
@@ -1416,6 +1292,13 @@ jobs:
           PROMETHEUS_USER: ${{ secrets.K6_PROMETHEUS_USER }}
           PROMETHEUS_PASSWORD: ${{ secrets.K6_PROMETHEUS_PASSWORD }}
           GH_REF_NAME: ${{ github.event.pull_request.head.ref || github.ref_name }}
+      - name: Cleanup CI runner
+        if: always() && vars.CI_RUNNER_MODE == 'vm'
+        uses: ./.github/actions/prepare-ci-runner
+        with:
+          runner_mode: vm
+          phase: cleanup
+
   run-webhooks-tests:
     name: Webhooks Tests
     runs-on: ubuntu-22.04
