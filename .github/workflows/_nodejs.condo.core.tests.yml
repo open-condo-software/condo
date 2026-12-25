@@ -36,8 +36,18 @@ jobs:
           ssh-key: ${{ secrets.SSH_DOCK_SERVER_PRIVATE_KEY }}
           ref: ${{ github.event.pull_request.head.sha || github.ref }}
 
+      - name: Checkout CI runner tooling
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          ref: ${{ github.sha }}
+          path: .ci-tools
+          persist-credentials: false
+          sparse-checkout: |
+            .github/actions/prepare-ci-runner
+
       - name: Prepare CI runner
-        uses: ./.github/actions/prepare-ci-runner
+        uses: ./.ci-tools/.github/actions/prepare-ci-runner
         with:
           runner_mode: ${{ inputs.runner_mode }}
           install_git: 'true'
@@ -84,8 +94,8 @@ jobs:
             done
           }
 
-          # shellcheck source=.github/actions/prepare-ci-runner/compose.sh
-          source .github/actions/prepare-ci-runner/compose.sh
+          # shellcheck source=.ci-tools/.github/actions/prepare-ci-runner/compose.sh
+          source .ci-tools/.github/actions/prepare-ci-runner/compose.sh
 
           images=()
           compose_images="$(compose --profile dbs config --images)"
@@ -105,8 +115,8 @@ jobs:
         env:
           REGISTRY: ${{ secrets.DOCKER_REGISTRY }}/doma/utils/
         run: |
-          # shellcheck source=.github/actions/prepare-ci-runner/compose.sh
-          source .github/actions/prepare-ci-runner/compose.sh
+          # shellcheck source=.ci-tools/.github/actions/prepare-ci-runner/compose.sh
+          source .ci-tools/.github/actions/prepare-ci-runner/compose.sh
           compose --profile dbs up -d
           compose up -d --wait nats
 
@@ -147,7 +157,7 @@ jobs:
 
       - name: Cleanup CI runner
         if: always() && inputs.runner_mode == 'vm'
-        uses: ./.github/actions/prepare-ci-runner
+        uses: ./.ci-tools/.github/actions/prepare-ci-runner
         with:
           runner_mode: vm
           phase: cleanup

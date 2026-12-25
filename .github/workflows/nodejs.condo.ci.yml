@@ -62,8 +62,17 @@ jobs:
           submodules: recursive
           ssh-key: ${{ secrets.SSH_DOCK_SERVER_PRIVATE_KEY }}
           ref: ${{ env.REF }}
+      - name: Checkout CI runner tooling
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          ref: ${{ github.sha }}
+          path: .ci-tools
+          persist-credentials: false
+          sparse-checkout: |
+            .github/actions/prepare-ci-runner
       - name: Prepare CI runner
-        uses: ./.github/actions/prepare-ci-runner
+        uses: ./.ci-tools/.github/actions/prepare-ci-runner
         with:
           runner_mode: ${{ vars.CI_RUNNER_MODE == 'vm' && 'vm' || 'scale-set' }}
           install_git: 'true'
@@ -86,12 +95,16 @@ jobs:
       - name: Setup context for Docker BuildX
         id: buildx-context
         run: |
-          docker context inspect builders >/dev/null 2>&1 || docker context create builders
+          context_name="builders-${GITHUB_RUN_ID}-$(printf '%s' "${GITHUB_JOB}" | tr -c 'A-Za-z0-9_.-' '-')"
+          docker context rm -f "$context_name" >/dev/null 2>&1 || true
+          docker context create "$context_name"
+          echo "CI_BUILDX_CONTEXT=$context_name" >> "$GITHUB_ENV"
+          echo "context=$context_name" >> "$GITHUB_OUTPUT"
       - name: Setup Docker BuildX
         id: buildx
         uses: docker/setup-buildx-action@v3
         with:
-          endpoint: builders
+          endpoint: ${{ steps.buildx-context.outputs.context }}
           driver-opts: |
             env.BUILDKIT_STEP_LOG_MAX_SIZE=10485760
             image=${{ secrets.DOCKER_REGISTRY }}/doma/utils/buildkit:buildx-stable-2
@@ -128,7 +141,7 @@ jobs:
           retention-days: 2
       - name: Cleanup CI runner
         if: always() && vars.CI_RUNNER_MODE == 'vm'
-        uses: ./.github/actions/prepare-ci-runner
+        uses: ./.ci-tools/.github/actions/prepare-ci-runner
         with:
           runner_mode: vm
           phase: cleanup
@@ -421,7 +434,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 1
-          ref: ${{ env.REF }}
+          ref: ${{ github.sha }}
           persist-credentials: false
       - name: Prepare CI runner
         uses: ./.github/actions/prepare-ci-runner
@@ -534,7 +547,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 1
-          ref: ${{ env.REF }}
+          ref: ${{ github.sha }}
           persist-credentials: false
       - name: Prepare CI runner
         uses: ./.github/actions/prepare-ci-runner
@@ -627,7 +640,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 1
-          ref: ${{ env.REF }}
+          ref: ${{ github.sha }}
           persist-credentials: false
       - name: Prepare CI runner
         uses: ./.github/actions/prepare-ci-runner
@@ -703,7 +716,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 1
-          ref: ${{ env.REF }}
+          ref: ${{ github.sha }}
           persist-credentials: false
       - name: Prepare CI runner
         uses: ./.github/actions/prepare-ci-runner
@@ -779,7 +792,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 1
-          ref: ${{ env.REF }}
+          ref: ${{ github.sha }}
           persist-credentials: false
       - name: Prepare CI runner
         uses: ./.github/actions/prepare-ci-runner
@@ -855,7 +868,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 1
-          ref: ${{ env.REF }}
+          ref: ${{ github.sha }}
           persist-credentials: false
       - name: Prepare CI runner
         uses: ./.github/actions/prepare-ci-runner
@@ -931,7 +944,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 1
-          ref: ${{ env.REF }}
+          ref: ${{ github.sha }}
           persist-credentials: false
       - name: Prepare CI runner
         uses: ./.github/actions/prepare-ci-runner
@@ -1057,7 +1070,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 1
-          ref: ${{ env.REF }}
+          ref: ${{ github.sha }}
           persist-credentials: false
       - name: Prepare CI runner
         uses: ./.github/actions/prepare-ci-runner
@@ -1133,7 +1146,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 1
-          ref: ${{ env.REF }}
+          ref: ${{ github.sha }}
           persist-credentials: false
       - name: Prepare CI runner
         uses: ./.github/actions/prepare-ci-runner
@@ -1241,7 +1254,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 1
-          ref: ${{ env.REF }}
+          ref: ${{ github.sha }}
           persist-credentials: false
       - name: Prepare CI runner
         uses: ./.github/actions/prepare-ci-runner
