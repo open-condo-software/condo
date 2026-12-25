@@ -1,0 +1,52 @@
+name: Prepare CI runner
+description: Prepare scale-set or VM runners for Condo CI Docker jobs
+
+inputs:
+  runner_mode:
+    description: Runner mode, either scale-set or vm
+    required: false
+    default: scale-set
+  install_git:
+    description: Install git with apt on scale-set runners
+    required: false
+    default: 'false'
+  install_compose:
+    description: Install the docker-compose plugin on scale-set runners
+    required: false
+    default: 'false'
+  cleanup_before:
+    description: Remove leftover CI containers on VM runners before the job
+    required: false
+    default: 'false'
+  dind_image:
+    description: Docker-in-Docker image used to isolate VM jobs
+    required: false
+    default: docker:27-dind
+  phase:
+    description: prepare or cleanup
+    required: false
+    default: prepare
+
+runs:
+  using: composite
+  steps:
+    - name: Install docker-compose plugin
+      if: inputs.phase == 'prepare' && inputs.runner_mode != 'vm' && inputs.install_compose == 'true'
+      uses: open-condo-software/actions-setup-docker-compose@v1
+      with:
+        version: v2.28.1
+
+    - name: Prepare runner
+      if: inputs.phase == 'prepare'
+      shell: bash
+      env:
+        RUNNER_MODE: ${{ inputs.runner_mode }}
+        INSTALL_GIT: ${{ inputs.install_git }}
+        CLEANUP_BEFORE: ${{ inputs.cleanup_before }}
+        DIND_IMAGE: ${{ inputs.dind_image }}
+      run: bash "${GITHUB_ACTION_PATH}/prepare.sh"
+
+    - name: Cleanup runner
+      if: inputs.phase == 'cleanup'
+      shell: bash
+      run: bash "${GITHUB_ACTION_PATH}/cleanup.sh"
