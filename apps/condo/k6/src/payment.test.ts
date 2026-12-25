@@ -11,7 +11,8 @@ import {
     areReceiptsCreated,
 } from './utils'
 
-const DURATION = '60s'
+const DURATION = '90s'
+const REQUEST_TIMEOUT = '120s'
 
 export const options = {
     tags: { testid: 'payment', serverUrl: __ENV.BASE_URL },
@@ -20,6 +21,7 @@ export const options = {
             exec: 'registerBillingReceiptsService',
             executor: 'constant-vus',
             duration: DURATION,
+            gracefulStop: REQUEST_TIMEOUT,
             vus: 1,
         },
     },
@@ -114,7 +116,7 @@ export function registerBillingReceiptsService (data) {
                 receipts,
             },
         },
-    })
+    }, {}, { timeout: REQUEST_TIMEOUT })
 
     check(response, {
         'receipt creation status is 200': (res) => res.status === 200,
