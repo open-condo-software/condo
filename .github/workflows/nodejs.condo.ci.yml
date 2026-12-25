@@ -47,7 +47,7 @@ jobs:
   build-image:
     name: Build Docker Image
     needs: authorize
-    runs-on: build-runners
+    runs-on: self-hosted
     outputs:
       image_tag: ${{ github.event.pull_request.head.sha || github.sha }}
     steps:
@@ -426,7 +426,7 @@ jobs:
 
   run-address-service-tests:
     name: Address-Service Tests
-    runs-on: test-runners
+    runs-on: self-hosted
     needs:
       - authorize
       - build-image
@@ -540,13 +540,13 @@ jobs:
     with:
       shard_index: ${{ matrix.shard_index }}
       shard_total: ${{ fromJSON(needs.generate-condo-test-shards.outputs.total) }}
-      runs-on: test-runners
+      runs-on: self-hosted
       image_tag: ${{ needs.build-image.outputs.image_tag }}
     secrets: inherit
 
   run-dev-portal-api-tests:
     name: Dev Portal API Tests
-    runs-on: test-runners
+    runs-on: self-hosted
     needs:
       - authorize
       - build-image
@@ -649,7 +649,7 @@ jobs:
 
   run-eps-tests:
     name: EPS Tests
-    runs-on: test-runners
+    runs-on: self-hosted
     needs:
       - authorize
       - build-image
@@ -735,7 +735,7 @@ jobs:
 
   run-meter-importer-tests:
     name: Meter-importer Tests
-    runs-on: test-runners
+    runs-on: self-hosted
     needs:
       - authorize
       - build-image
@@ -821,7 +821,7 @@ jobs:
 
   run-pos-integration-tests:
     name: Pos-integration Tests
-    runs-on: test-runners
+    runs-on: self-hosted
     needs:
       - authorize
       - build-image
@@ -907,7 +907,7 @@ jobs:
 
   run-accruals-gateway-tests:
     name: Accruals-gateway Tests
-    runs-on: test-runners
+    runs-on: self-hosted
     needs:
       - authorize
       - build-image
@@ -993,7 +993,7 @@ jobs:
 
   run-external-api-tests:
     name: External API Tests
-    runs-on: test-runners
+    runs-on: self-hosted
     needs:
       - authorize
       - build-image
@@ -1129,7 +1129,7 @@ jobs:
 
   run-rb-tests:
     name: RB Tests
-    runs-on: test-runners
+    runs-on: self-hosted
     needs:
       - authorize
       - build-image
@@ -1215,7 +1215,7 @@ jobs:
 
   run-registry-tests:
     name: Registry-importer Tests
-    runs-on: test-runners
+    runs-on: self-hosted
     needs:
       - authorize
       - build-image
@@ -1333,7 +1333,7 @@ jobs:
 
   run-ecom-gateway-tests:
     name: ecom-gateway Tests
-    runs-on: test-runners
+    runs-on: self-hosted
     needs:
       - authorize
       - build-image
