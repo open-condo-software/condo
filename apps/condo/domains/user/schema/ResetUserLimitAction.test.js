@@ -22,6 +22,7 @@ const {
     CHANGE_USER_PASSWORD_TYPE,
     CHANGE_OR_VERIFY_USER_EMAIL_TYPE,
     CHANGE_TWO_FACTOR_AUTHENTICATION_TYPE,
+    FIND_ORGANIZATIONS_BY_ADDRESS_TYPE,
 } = require('@condo/domains/user/constants/limits')
 const { ERRORS } = require('@condo/domains/user/schema/ResetUserLimitAction')
 const { buildQuotaKey: buildAuthQuotaKey, buildQuotaKeyByUserType: buildAuthQuotaKeyByUserType } = require('@condo/domains/user/utils/serverSchema/auth')
@@ -466,6 +467,45 @@ describe('ResetUserLimitAction', () => {
                 const afterResetTotal = await redisGuard.getCounterValue(totalKey)
 
                 expect(afterResetTotal).toBeNull()
+            })
+        })
+
+        describe(`${FIND_ORGANIZATIONS_BY_ADDRESS_TYPE} type`, () => {
+            test('throws error if key is not exists', async () => {
+                await expectToThrowGQLError(async () => {
+                    await createTestResetUserLimitAction(admin, FIND_ORGANIZATIONS_BY_ADDRESS_TYPE, faker.datatype.uuid())
+                }, ERRORS.KEY_NOT_FOUND)
+            })
+
+            describe('throws error if key is not valid uuid', () => {
+                const cases = [
+                    faker.internet.ipv4(),
+                    faker.random.alphaNumeric(10),
+                ]
+                test.each(cases)('%p', async (key) => {
+                    await expectToThrowGQLError(async () => {
+                        await createTestResetUserLimitAction(userWithDirectAccess, FIND_ORGANIZATIONS_BY_ADDRESS_TYPE, key)
+                    }, ERRORS.INVALID_IDENTIFIER)
+                })
+            })
+
+            test('resets counters by userId if they exist', async () => {
+                const userId = faker.datatype.uuid()
+                const key = `${FIND_ORGANIZATIONS_BY_ADDRESS_TYPE}:${userId}`
+                const ttlInSeconds = 500
+
+                for (let i = 0; i < COUNTER_VALUE_TO_UPDATE; i++) {
+                    await redisGuard.incrementCustomCounter(key, ttlInSeconds)
+                }
+
+                const beforeReset = await redisGuard.getCounterValue(key)
+
+                expect(Number(beforeReset)).toEqual(COUNTER_VALUE_TO_UPDATE)
+
+                await createTestResetUserLimitAction(userWithDirectAccess, FIND_ORGANIZATIONS_BY_ADDRESS_TYPE, userId)
+                const afterReset = await redisGuard.getCounterValue(key)
+
+                expect(afterReset).toBeNull()
             })
         })
 

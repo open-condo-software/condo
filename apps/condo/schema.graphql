@@ -4789,6 +4789,7 @@ enum ResetUserLimitActionTypeType {
   changeUserPassword
   changeOrVerifyUserEmail
   ChangeTwoFactorAuthentication
+  findOrganizationsByAddress
 }
 
 """ A model for resetting user counters limit. To reset a counter limit, you need to create a new object and specify the counter type, identifier, and reason for the reset. 
@@ -4803,7 +4804,7 @@ type ResetUserLimitAction {
   """
   _label_: String
 
-  """ Type of limit to reset. Possible values: ["email", "sms", "rateLimit", "findOrganizationsByTin", "auth", "checkUserExistence", "changeUserPassword", "changeOrVerifyUserEmail", "ChangeTwoFactorAuthentication"] 
+  """ Type of limit to reset. Possible values: ["email", "sms", "rateLimit", "findOrganizationsByTin", "auth", "checkUserExistence", "changeUserPassword", "changeOrVerifyUserEmail", "ChangeTwoFactorAuthentication", "findOrganizationsByAddress"] 
   """
   type: ResetUserLimitActionTypeType
 
@@ -4817,7 +4818,8 @@ type ResetUserLimitAction {
   checkUserExistence: ["ip", "phone"], 
   changeUserPassword: ["ip"], 
   changeOrVerifyUserEmail: ["ip", "uuid", "email"], 
-  ChangeTwoFactorAuthentication: ["ip", "uuid"] 
+  ChangeTwoFactorAuthentication: ["ip", "uuid"], 
+  findOrganizationsByAddress: ["uuid"] 
   """
   identifier: String
 

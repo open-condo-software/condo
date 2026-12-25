@@ -8,6 +8,7 @@ const { FindOrganizationByTinGuardResetter } = require('./FindOrganizationByTinG
 const { RateLimitResetter } = require('./RateLimitResetter')
 const { RedisGuardResetter } = require('./RedisGuardResetter')
 const { SmsGuardResetter } = require('./SmsGuardResetter')
+const { FindOrganizationsByAddressResetter } = require('./FindOrganizationsByAddressResetter')
 
 module.exports = {
     SmsGuardResetter,
@@ -20,4 +21,5 @@ module.exports = {
     ChangeUserPassword,
     ChangeOrVerifyUserEmail,
     ChangeTwoFactorAuthentication,
+    FindOrganizationsByAddressResetter,
 }
