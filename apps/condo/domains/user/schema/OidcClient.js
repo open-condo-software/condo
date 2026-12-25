@@ -30,7 +30,6 @@ const payloadJsonSchema = {
     additionalProperties: true,
     required: [
         'client_id',
-        'client_secret',
         'redirect_uris',
     ],
 }
