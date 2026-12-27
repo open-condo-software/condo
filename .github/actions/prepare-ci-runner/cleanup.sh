@@ -10,21 +10,59 @@ if ! command -v docker >/dev/null 2>&1; then
   exit 1
 fi
 
+inspect_container() {
+  local container="$1"
+  local output
+  local status
+
+  set +e
+  output="$(docker inspect "$container" 2>&1)"
+  status=$?
+  set -e
+
+  if [[ $status -eq 0 ]]; then
+    return 0
+  fi
+  if [[ "$output" == *"No such object"* || "$output" == *"No such container"* ]]; then
+    return 1
+  fi
+
+  echo "Failed to inspect DinD container ${container}: ${output}" >&2
+  return 2
+}
+
 remove_container() {
   local container="$1"
   local attempt
+  local inspect_status
 
-  if ! docker inspect "$container" >/dev/null 2>&1; then
+  set +e
+  inspect_container "$container"
+  inspect_status=$?
+  set -e
+
+  if [[ $inspect_status -eq 1 ]]; then
     echo "DinD container ${container} is already absent"
     return 0
+  fi
+  if [[ $inspect_status -ne 0 ]]; then
+    return 1
   fi
 
   for attempt in 1 2 3; do
     echo "Removing DinD container ${container} (attempt ${attempt}/3)"
-    if docker rm -fv "$container"; then
-      if ! docker inspect "$container" >/dev/null 2>&1; then
-        return 0
-      fi
+    docker rm -fv "$container" || true
+
+    set +e
+    inspect_container "$container"
+    inspect_status=$?
+    set -e
+
+    if [[ $inspect_status -eq 1 ]]; then
+      return 0
+    fi
+    if [[ $inspect_status -ne 0 ]]; then
+      return 1
     fi
     sleep 2
   done
@@ -49,8 +87,9 @@ if [[ -z "${RUNNER_NAME:-}" ]]; then
 fi
 
 echo "Removing leftover DinD containers for runner ${RUNNER_NAME}"
+stale_ids="$(docker ps -aq --filter "label=condo.ci.runner=${RUNNER_NAME}")"
 while IFS= read -r stale; do
   if [[ -n "$stale" ]]; then
     remove_container "$stale"
   fi
-done < <(docker ps -aq --filter "label=condo.ci.runner=${RUNNER_NAME}")
+done <<< "$stale_ids"

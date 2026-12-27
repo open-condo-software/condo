@@ -22,11 +22,14 @@ sanitize() {
 
 remove_owned_dind_containers() {
   local stale
+  local stale_ids
+
+  stale_ids="$(docker ps -aq --filter "label=condo.ci.runner=${runner_name}")"
   while IFS= read -r stale; do
     if [[ -n "$stale" ]]; then
       docker rm -fv "$stale"
     fi
-  done < <(docker ps -aq --filter "label=condo.ci.runner=${runner_name}")
+  done <<< "$stale_ids"
 }
 
 container_name="condo-ci-dind-$(sanitize "$runner_name")-$(sanitize "$run_id")-$(sanitize "$job_name")"
@@ -53,7 +56,18 @@ docker run -d --privileged \
   -p "127.0.0.1::2376" \
   "$dind_image"
 
-host_port="$(docker port "$container_name" 2376/tcp | awk -F: '{print $NF; exit}')"
+if [[ -n "${GITHUB_ENV:-}" ]]; then
+  echo "CI_DIND_CONTAINER=${container_name}" >> "$GITHUB_ENV"
+fi
+export CI_DIND_CONTAINER="$container_name"
+
+host_port=""
+if ! port_output="$(docker port "$container_name" 2376/tcp)"; then
+  echo "Failed to read allocated DinD host port for ${container_name}" >&2
+  docker rm -fv "$container_name" >/dev/null 2>&1 || true
+  exit 1
+fi
+host_port="$(printf '%s\n' "$port_output" | awk -F: '{print $NF; exit}')"
 if [[ -z "$host_port" ]]; then
   echo "Failed to read allocated DinD host port for ${container_name}" >&2
   docker rm -fv "$container_name" >/dev/null 2>&1 || true
@@ -79,11 +93,9 @@ if [[ -n "${GITHUB_ENV:-}" ]]; then
     echo "DOCKER_HOST=tcp://127.0.0.1:${host_port}"
     echo "DOCKER_TLS_VERIFY=1"
     echo "DOCKER_CERT_PATH=${certs_dir}"
-    echo "CI_DIND_CONTAINER=${container_name}"
   } >> "$GITHUB_ENV"
 fi
 
 export DOCKER_HOST="tcp://127.0.0.1:${host_port}"
 export DOCKER_TLS_VERIFY=1
 export DOCKER_CERT_PATH="$certs_dir"
-export CI_DIND_CONTAINER="$container_name"
