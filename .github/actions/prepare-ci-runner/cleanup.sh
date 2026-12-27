@@ -13,12 +13,13 @@ fi
 inspect_container() {
   local container="$1"
   local output
-  local status
+  local status=0
 
-  set +e
-  output="$(docker inspect "$container" 2>&1)"
-  status=$?
-  set -e
+  if output="$(docker inspect "$container" 2>&1)"; then
+    status=0
+  else
+    status=$?
+  fi
 
   if [[ $status -eq 0 ]]; then
     return 0
@@ -34,12 +35,13 @@ inspect_container() {
 remove_container() {
   local container="$1"
   local attempt
-  local inspect_status
+  local inspect_status=0
 
-  set +e
-  inspect_container "$container"
-  inspect_status=$?
-  set -e
+  if inspect_container "$container"; then
+    inspect_status=0
+  else
+    inspect_status=$?
+  fi
 
   if [[ $inspect_status -eq 1 ]]; then
     echo "DinD container ${container} is already absent"
@@ -53,10 +55,11 @@ remove_container() {
     echo "Removing DinD container ${container} (attempt ${attempt}/3)"
     docker rm -fv "$container" || true
 
-    set +e
-    inspect_container "$container"
-    inspect_status=$?
-    set -e
+    if inspect_container "$container"; then
+      inspect_status=0
+    else
+      inspect_status=$?
+    fi
 
     if [[ $inspect_status -eq 1 ]]; then
       return 0

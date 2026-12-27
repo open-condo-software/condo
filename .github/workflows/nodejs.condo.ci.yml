@@ -436,6 +436,8 @@ jobs:
           fetch-depth: 1
           ref: ${{ github.sha }}
           persist-credentials: false
+          sparse-checkout: |
+            .github/actions/prepare-ci-runner
       - name: Prepare CI runner
         uses: ./.github/actions/prepare-ci-runner
         with:
@@ -549,6 +551,8 @@ jobs:
           fetch-depth: 1
           ref: ${{ github.sha }}
           persist-credentials: false
+          sparse-checkout: |
+            .github/actions/prepare-ci-runner
       - name: Prepare CI runner
         uses: ./.github/actions/prepare-ci-runner
         with:
@@ -642,6 +646,8 @@ jobs:
           fetch-depth: 1
           ref: ${{ github.sha }}
           persist-credentials: false
+          sparse-checkout: |
+            .github/actions/prepare-ci-runner
       - name: Prepare CI runner
         uses: ./.github/actions/prepare-ci-runner
         with:
@@ -718,6 +724,8 @@ jobs:
           fetch-depth: 1
           ref: ${{ github.sha }}
           persist-credentials: false
+          sparse-checkout: |
+            .github/actions/prepare-ci-runner
       - name: Prepare CI runner
         uses: ./.github/actions/prepare-ci-runner
         with:
@@ -794,6 +802,8 @@ jobs:
           fetch-depth: 1
           ref: ${{ github.sha }}
           persist-credentials: false
+          sparse-checkout: |
+            .github/actions/prepare-ci-runner
       - name: Prepare CI runner
         uses: ./.github/actions/prepare-ci-runner
         with:
@@ -870,6 +880,8 @@ jobs:
           fetch-depth: 1
           ref: ${{ github.sha }}
           persist-credentials: false
+          sparse-checkout: |
+            .github/actions/prepare-ci-runner
       - name: Prepare CI runner
         uses: ./.github/actions/prepare-ci-runner
         with:
@@ -946,6 +958,8 @@ jobs:
           fetch-depth: 1
           ref: ${{ github.sha }}
           persist-credentials: false
+          sparse-checkout: |
+            .github/actions/prepare-ci-runner
       - name: Prepare CI runner
         uses: ./.github/actions/prepare-ci-runner
         with:
@@ -1072,6 +1086,8 @@ jobs:
           fetch-depth: 1
           ref: ${{ github.sha }}
           persist-credentials: false
+          sparse-checkout: |
+            .github/actions/prepare-ci-runner
       - name: Prepare CI runner
         uses: ./.github/actions/prepare-ci-runner
         with:
@@ -1148,6 +1164,8 @@ jobs:
           fetch-depth: 1
           ref: ${{ github.sha }}
           persist-credentials: false
+          sparse-checkout: |
+            .github/actions/prepare-ci-runner
       - name: Prepare CI runner
         uses: ./.github/actions/prepare-ci-runner
         with:
@@ -1256,6 +1274,8 @@ jobs:
           fetch-depth: 1
           ref: ${{ github.sha }}
           persist-credentials: false
+          sparse-checkout: |
+            .github/actions/prepare-ci-runner
       - name: Prepare CI runner
         uses: ./.github/actions/prepare-ci-runner
         with:
