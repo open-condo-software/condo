@@ -40,6 +40,7 @@ const UI_AI_REWRITE_TEXT = 'ui-ai-rewrite-text'
 const UI_AI_REWRITE_NEWS_TEXT = 'ui-ai-news-rewrite-text'
 const UI_AI_REWRITE_INCIDENT_TEXT_FOR_RESIDENT = 'ui-ai-rewrite-incident-text-for-resident'
 const UI_AI_CHAT_WITH_CONDO = 'ui-ai-chat-with-condo'
+const UI_AI_CHAT_WITH_CONDO_AUTO_OPEN = 'ui-ai-chat-with-condo-auto-open'
 const UI_AI_COWORK = 'ui-ai-cowork'
 const UI_AI_COWORK_SKILLS = 'ui-ai-cowork-skills'
 const UI_AI_COWORK_SETTINGS = 'ui-ai-cowork-settings'
@@ -112,6 +113,7 @@ module.exports = {
     UI_AI_REWRITE_NEWS_TEXT,
     UI_AI_REWRITE_INCIDENT_TEXT_FOR_RESIDENT,
     UI_AI_CHAT_WITH_CONDO,
+    UI_AI_CHAT_WITH_CONDO_AUTO_OPEN,
     UI_AI_COWORK,
     UI_AI_COWORK_SKILLS,
     UI_AI_COWORK_SETTINGS,

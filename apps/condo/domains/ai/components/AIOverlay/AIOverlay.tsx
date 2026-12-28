@@ -122,6 +122,7 @@ export const AIOverlay: React.FC<AIOverlayProps> = ({ open, onClose }) => {
             document.addEventListener('mouseup', handleMouseUp)
             document.body.style.cursor = 'col-resize'
             document.body.style.userSelect = 'none'
+            document.body.classList.add('condo-ai-resizing')
         }
 
         return () => {
@@ -129,6 +130,7 @@ export const AIOverlay: React.FC<AIOverlayProps> = ({ open, onClose }) => {
             document.removeEventListener('mouseup', handleMouseUp)
             document.body.style.cursor = ''
             document.body.style.userSelect = ''
+            document.body.classList.remove('condo-ai-resizing')
         }
     }, [isResizing, dragDirection, setAIOverlayWidth, onClose, openAIOverlay])
 
@@ -148,12 +150,11 @@ export const AIOverlay: React.FC<AIOverlayProps> = ({ open, onClose }) => {
     return (
         <div
             ref={drawerRef}
-            className={styles.aiDrawer}
-            style={{
-                width: open ? `${aiOverlayWidth}px` : '0px',
-                visibility: open ? 'visible' : 'hidden',
-                overflow: 'hidden',
-            }}
+            className={classnames(styles.aiDrawer, {
+                [styles.open]: open,
+                [styles.resizing]: isResizing,
+            })}
+            style={{ width: open ? `${aiOverlayWidth}px` : '0px' }}
         >
             <div className={styles.header}>
                 <div className={styles.leftSection}>
