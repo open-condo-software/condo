@@ -24,7 +24,12 @@ inspect_container() {
   if [[ $status -eq 0 ]]; then
     return 0
   fi
-  if [[ "$output" == *"No such object"* || "$output" == *"No such container"* ]]; then
+
+  # Docker 29 prints "error: no such object" and "[]"; older CLIs use
+  # "No such object" / "No such container". Match both after a failed inspect.
+  local normalized_output
+  normalized_output="$(printf '%s' "$output" | tr '[:upper:]' '[:lower:]')"
+  if [[ "$normalized_output" == *"no such object"* || "$normalized_output" == *"no such container"* || "$normalized_output" == "[]" ]]; then
     return 1
   fi
 
