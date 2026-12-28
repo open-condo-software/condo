@@ -31,6 +31,8 @@ apps/condo/docs/**
 !.yarn/releases
 **/.github
 **/.husky
+.ci-tools
+.ci-tools/**
 **/web-build
 **/*.tsbuildinfo
 **/.eslintcache
