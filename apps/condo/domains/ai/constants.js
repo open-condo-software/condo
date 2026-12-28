@@ -277,22 +277,23 @@ const FLOW_META_SCHEMAS = {
 }
 
 /**
- * Token scopes for flow.
+ * Token permissions required by flow.
  *
  * @type {{}}
  */
-const FLOW_TOKEN_SCOPES = {
+const FLOW_TOKEN_PERMISSIONS = {
     [FLOW_TYPES.CHAT_WITH_CONDO]: [
-        // TODO: DOMA-13291 make scopes logic more secure
-        { gqlOperationType: 'query' }, // Allow all queries
-        {
-            gqlOperationType: 'mutation',
-            gqlOperationNames: [
-                'createIncident',
-                'createIncidentProperty',
-                'createIncidentClassifierIncident',
-            ],
-        },
+        'canReadOrganizations',
+        'canReadProperties',
+        'canReadContacts',
+        'canReadTickets',
+        'canReadTicketComments',
+        'canReadTicketFiles',
+        'canReadIncidents',
+        'canReadIncidentProperties',
+        'canReadIncidentClassifiers',
+        'canReadIncidentClassifierIncidents',
+        'canCreateIncident',
     ],
 }
 
@@ -316,7 +317,7 @@ module.exports = {
     CUSTOM_FLOW_TYPE,
     FLOW_ADAPTERS,
     CHAT_WITH_CONDO_FLOW_TYPE,
-    FLOW_TOKEN_SCOPES,
+    FLOW_TOKEN_PERMISSIONS,
     EXECUTION_AI_FLOW_TASK_FILE_MODEL_NAME,
     CHAT_WITH_CONDO_MAX_ATTACHMENTS,
     CHAT_WITH_CONDO_MAX_ATTACHMENT_SIZE_BYTES,

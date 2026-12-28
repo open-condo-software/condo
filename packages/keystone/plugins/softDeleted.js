@@ -78,6 +78,8 @@ const softDeleted = ({ deletedAtField = 'deletedAt', newIdField = 'newId' } = {}
         }
     }
 
+    softDeletePluginWrapperForAccess.originalAccess = access
+
     return { fields, hooks, access: softDeletePluginWrapperForAccess, ...rest }
 })
 

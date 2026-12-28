@@ -105,7 +105,7 @@ class DataVersionChecker {
     }
 }
 
-function _getApolloServerPlugins (keystone) {
+function _getApolloServerPlugins (keystone, tokenAccessCheck) {
     /** @type {Array<import('apollo-server-plugin-base').ApolloServerPlugin>} */
     const apolloServerPlugins = [
         new ApolloQueryBlockingPlugin(BLOCKED_OPERATIONS),
@@ -120,7 +120,7 @@ function _getApolloServerPlugins (keystone) {
     }
 
     // Add token scopes plugin for token scope validation
-    apolloServerPlugins.push(new ApolloTokenScopesPlugin(keystone))
+    apolloServerPlugins.push(new ApolloTokenScopesPlugin(keystone, tokenAccessCheck))
 
     // NOTE: Must be after all req.context filling plugins
     apolloServerPlugins.push(new GraphQLLoggerPlugin())
@@ -128,7 +128,7 @@ function _getApolloServerPlugins (keystone) {
     return apolloServerPlugins
 }
 
-function prepareKeystone ({ onConnect, extendKeystoneConfig, extendExpressApp, schemas, schemasPreprocessors, tasks, queues, apps, lastApp, graphql, ui, authStrategyOpts }) {
+function prepareKeystone ({ onConnect, extendKeystoneConfig, extendExpressApp, schemas, schemasPreprocessors, tasks, queues, apps, lastApp, graphql, ui, authStrategyOpts, tokenAccessCheck }) {
     // trying to be compatible with keystone-6 and keystone-5
     // TODO(pahaz): add storage like https://keystonejs.com/docs/config/config#storage-images-and-files
 
@@ -163,6 +163,8 @@ function prepareKeystone ({ onConnect, extendKeystoneConfig, extendExpressApp, s
     // We need to register all schemas as they will appear in admin ui
     registerSchemas(keystone, [FileRecordScalarSchema], globalPreprocessors)
     registerSchemas(keystone, schemas(), globalPreprocessors)
+
+    if (tokenAccessCheck) tokenAccessCheck.build(keystone)
 
     const defaultAuthStrategyConfigHooks = {
         async afterAuth ({ item, token, success })   {
@@ -215,7 +217,7 @@ function prepareKeystone ({ onConnect, extendKeystoneConfig, extendExpressApp, s
         setInterval(sendAppMetrics, 2000)
     }
 
-    const apolloServerPlugins = _getApolloServerPlugins(keystone)
+    const apolloServerPlugins = _getApolloServerPlugins(keystone, tokenAccessCheck)
 
     return {
         keystone,

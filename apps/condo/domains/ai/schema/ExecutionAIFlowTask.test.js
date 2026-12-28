@@ -44,6 +44,7 @@ const {
 const { makeClientWithProperty } = require('@condo/domains/property/utils/testSchema')
 const { Property } = require('@condo/domains/property/utils/testSchema')
 const { updateTestProperty } = require('@condo/domains/property/utils/testSchema')
+const { createTestIncident } = require('@condo/domains/ticket/utils/testSchema')
 const {
     makeClientWithNewRegisteredAndLoggedInUser,
     makeClientWithSupportUser,
@@ -720,7 +721,7 @@ describe('ExecutionAIFlowTask', () => {
         })
     })
 
-    describe.skip('User tokens', () => {
+    describe('User tokens', () => {
         test('Generates scoped token', async () => {
             const staffClient = await makeClientWithProperty()
 
@@ -779,6 +780,14 @@ describe('ExecutionAIFlowTask', () => {
             }, (err) => {
                 expect(err.errors[0].extensions.code).toEqual('FORBIDDEN')
             })
+
+            // Check that a mutation explicitly allowed by the AI flow permissions still works
+            const [incident] = await createTestIncident(clientWithTokenSentFromAI, staffClient.organization, {
+                details: faker.lorem.sentence(),
+                workStart: faker.date.recent().toISOString(),
+            })
+            expect(incident).toBeDefined()
+            expect(incident).toHaveProperty('organization.id', staffClient.organization.id)
         })
     })
 })

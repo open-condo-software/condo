@@ -24,13 +24,25 @@ const payloadJsonSchema = {
         redirect_uris: {
             type: 'array',
             items: { type: 'string' },
-            minItems: 1,
         },
     },
     additionalProperties: true,
     required: [
         'client_id',
         'redirect_uris',
+    ],
+    anyOf: [
+        {
+            required: ['response_types'],
+            properties: {
+                response_types: { type: 'array', maxItems: 0 },
+            },
+        },
+        {
+            properties: {
+                redirect_uris: { type: 'array', minItems: 1 },
+            },
+        },
     ],
 }
 
@@ -83,7 +95,7 @@ const OidcClient = new GQLListSchema('OidcClient', {
             defaultValue: false,
         },
         meta: {
-            schemaDoc: 'The additional client data',
+            schemaDoc: 'The additional client data. Set meta.tokenAccessMode to "permissions-required" to forbid unrestricted bearer tokens for this client',
             type: 'Json',
         },
         expiresAt: {

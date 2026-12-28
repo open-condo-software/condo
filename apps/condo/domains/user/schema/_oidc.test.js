@@ -46,6 +46,22 @@ async function request (url, cookie, maxRedirects = 0) {
     }
 }
 
+async function postRequest (url, cookie, data, maxRedirects = 0) {
+    const client = createAxiosClientWithCookie({ maxRedirects }, cookie, url)
+    const res = await client.post(url, data, {
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    })
+    cookie = client.getCookie()
+    return {
+        cookie,
+        client,
+        url: res.request.path,
+        status: res.status,
+        data: res.data,
+        headers: res.headers,
+    }
+}
+
 function expectCookieKeys (cookie, keys) {
     const actualKeys = cookie.split(';').map(x => x.split('=')[0])
     const actualKeysWithoutLegacy = actualKeys.filter(key => !key.includes('.legacy'))
@@ -673,6 +689,245 @@ describe('OIDC', () => {
 
             // 7) no refresh token
             await expect(serverSideOidcClient.refresh(tokenSet)).rejects.toThrow('refresh_token not present in TokenSet')
+        })
+
+        test('case: permission-scoped code flow requires consent and scopes bearer token', async () => {
+            const uri = OIDC_REDIRECT_URI
+            const resource = 'https://condo.example.com/api'
+            const clientId = getRandomString()
+            const clientSecret = getRandomString()
+            const admin = await makeLoggedInAdminClient()
+
+            await createTestOidcClient(admin, {
+                meta: { tokenAccessMode: 'permissions-required' },
+                payload: {
+                    client_id: clientId,
+                    client_secret: clientSecret,
+                    redirect_uris: [uri],
+                    response_types: ['code'],
+                    grant_types: ['authorization_code', 'refresh_token'],
+                    token_endpoint_auth_method: 'client_secret_basic',
+                },
+            })
+
+            const client = await makeClientWithNewRegisteredAndLoggedInUser()
+            const oidcIssuer = await Issuer.discover(`${client.serverUrl}/oidc`)
+            const serverSideOidcClient = new oidcIssuer.Client({
+                client_id: clientId,
+                client_secret: clientSecret,
+                redirect_uris: [uri],
+                response_types: ['code'],
+                token_endpoint_auth_method: 'client_secret_basic',
+            })
+
+            const nonce = generators.nonce()
+            const url = new URL(serverSideOidcClient.authorizationUrl({
+                nonce,
+                scope: 'openid canReadProperties',
+                resource,
+            }))
+            const oidcAuthUrl = `${client.serverUrl}${url.pathname}${url.search}`
+
+            const res1 = await request(oidcAuthUrl, client.getCookie())
+            expect(res1.status).toBe(303)
+            expect(res1.headers.location.startsWith('/oidc/interaction/')).toBeTruthy()
+
+            const loginInteractionUrl = `${client.serverUrl}${res1.headers.location}`
+            const res2 = await request(loginInteractionUrl, res1.cookie)
+            expect(res2.status).toBe(303)
+            expect(res2.headers.location.startsWith(`${client.serverUrl}/oidc/auth/`)).toBeTruthy()
+
+            const res3 = await request(res2.headers.location, res2.cookie)
+            expect(res3.status).toBe(303)
+            expect(res3.headers.location.startsWith('/oidc/interaction/')).toBeTruthy()
+
+            const consentUrl = `${client.serverUrl}${res3.headers.location}`
+            const res4 = await request(consentUrl, res3.cookie)
+            expect(res4.status).toBe(200)
+            expect(res4.data).toContain('canReadProperties')
+
+            const consentBody = new URLSearchParams()
+            consentBody.set('action', 'allow')
+            consentBody.append('permissions', 'canReadProperties')
+            const res5 = await postRequest(consentUrl, res4.cookie, consentBody.toString())
+            expect(res5.status).toBe(303)
+            expect(res5.headers.location.startsWith(`${client.serverUrl}/oidc/auth/`)).toBeTruthy()
+
+            const res6 = await request(res5.headers.location, res5.cookie)
+            expect(res6.status).toBe(303)
+            expect(res6.headers.location).toContain(`${uri}?code=`)
+
+            const params = serverSideOidcClient.callbackParams(res6.headers.location)
+            const tokenSet = await serverSideOidcClient.callback(uri, params, { nonce })
+            expect(tokenSet.access_token).toHaveLength(43)
+
+            const accessTokenData = await getAccessToken(tokenSet.access_token, client)
+            expect(accessTokenData).toMatchObject({
+                accountId: client.user.id,
+                clientId,
+                aud: resource,
+            })
+
+            const allowedResult = await fetch(`${client.serverUrl}/admin/api`, {
+                method: 'POST',
+                body: JSON.stringify({ operationName: null, variables: {}, query: '{ allProperties(first: 1) { id } }' }),
+                headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenSet.access_token}` },
+            })
+            const allowedJson = await allowedResult.json()
+            expect(allowedResult.status).toBe(200)
+            expect(allowedJson.errors).toBeUndefined()
+            expect(allowedJson.data).toHaveProperty('allProperties')
+
+            const forbiddenResult = await fetch(`${client.serverUrl}/admin/api`, {
+                method: 'POST',
+                body: JSON.stringify({
+                    operationName: null,
+                    variables: {},
+                    query: 'mutation { updateProperty(id: "missing", data: { dv: 1, sender: { dv: 1, fingerprint: "oidc-test" }, name: "x" }) { id } }',
+                }),
+                headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenSet.access_token}` },
+            })
+            const forbiddenJson = await forbiddenResult.json()
+            expect(forbiddenResult.status).toBe(400)
+            expect(forbiddenJson.errors[0].extensions.code).toEqual('FORBIDDEN')
+        })
+
+        test('case: dynamically registered public client requires explicit consent', async () => {
+            const uri = OIDC_REDIRECT_URI
+            const resource = 'https://mcp.example.com'
+            const client = await makeClientWithNewRegisteredAndLoggedInUser()
+
+            const registrationResult = await fetch(`${client.serverUrl}/oidc/reg`, {
+                method: 'POST',
+                body: JSON.stringify({
+                    client_name: 'Test MCP client',
+                    redirect_uris: [uri],
+                    response_types: ['code'],
+                    grant_types: ['authorization_code', 'refresh_token'],
+                    token_endpoint_auth_method: 'none',
+                }),
+                headers: { 'Content-Type': 'application/json' },
+            })
+            expect(registrationResult.status).toBe(201)
+            const registration = await registrationResult.json()
+            expect(registration.client_id).toBeTruthy()
+
+            const oidcIssuer = await Issuer.discover(`${client.serverUrl}/oidc`)
+            const serverSideOidcClient = new oidcIssuer.Client({
+                client_id: registration.client_id,
+                redirect_uris: [uri],
+                response_types: ['code'],
+                token_endpoint_auth_method: 'none',
+            })
+
+            const nonce = generators.nonce()
+            const codeVerifier = generators.codeVerifier()
+            const url = new URL(serverSideOidcClient.authorizationUrl({
+                nonce,
+                scope: 'openid',
+                resource,
+                code_challenge: generators.codeChallenge(codeVerifier),
+                code_challenge_method: 'S256',
+            }))
+            const oidcAuthUrl = `${client.serverUrl}${url.pathname}${url.search}`
+
+            const res1 = await request(oidcAuthUrl, client.getCookie())
+            expect(res1.status).toBe(303)
+            expect(res1.headers.location.startsWith('/oidc/interaction/')).toBeTruthy()
+
+            const res2 = await request(`${client.serverUrl}${res1.headers.location}`, res1.cookie)
+            expect(res2.status).toBe(303)
+            expect(res2.headers.location.startsWith(`${client.serverUrl}/oidc/auth/`)).toBeTruthy()
+
+            const res3 = await request(res2.headers.location, res2.cookie)
+            expect(res3.status).toBe(303)
+            expect(res3.headers.location.startsWith('/oidc/interaction/')).toBeTruthy()
+            expect(res3.headers.location.includes('code=')).toBeFalsy()
+
+            const consentUrl = `${client.serverUrl}${res3.headers.location}`
+            const res4 = await request(consentUrl, res3.cookie)
+            expect(res4.status).toBe(200)
+            expect(res4.data).toContain('Test MCP client')
+            expect(res4.data).toContain('Your identity and basic profile')
+
+            const consentBody = new URLSearchParams()
+            consentBody.set('action', 'allow')
+            const res5 = await postRequest(consentUrl, res4.cookie, consentBody.toString())
+            expect(res5.status).toBe(303)
+            expect(res5.headers.location.startsWith(`${client.serverUrl}/oidc/auth/`)).toBeTruthy()
+
+            const res6 = await request(res5.headers.location, res5.cookie)
+            expect(res6.status).toBe(303)
+            expect(res6.headers.location).toContain(`${uri}?code=`)
+
+            const params = serverSideOidcClient.callbackParams(res6.headers.location)
+            const tokenSet = await serverSideOidcClient.callback(uri, params, {
+                nonce,
+                code_verifier: codeVerifier,
+            })
+            expect(tokenSet.access_token).toHaveLength(43)
+
+            const accessTokenData = await getAccessToken(tokenSet.access_token, client)
+            expect(accessTokenData).toMatchObject({
+                accountId: client.user.id,
+                clientId: registration.client_id,
+                aud: resource,
+            })
+
+            const apiResult = await fetch(`${client.serverUrl}/admin/api`, {
+                method: 'POST',
+                body: JSON.stringify({ operationName: null, variables: {}, query: '{ authenticatedUser { id } }' }),
+                headers: { 'Content-Type': 'application/json', authorization: `Bearer ${tokenSet.access_token}` },
+            })
+            expect(apiResult.status).toBe(403)
+        })
+
+        test('case: dynamic client credentials registration without redirect uris', async () => {
+            const client = await makeClientWithNewRegisteredAndLoggedInUser()
+            const registrationResult = await fetch(`${client.serverUrl}/oidc/reg`, {
+                method: 'POST',
+                body: JSON.stringify({
+                    client_name: 'Test service client',
+                    grant_types: ['client_credentials'],
+                    response_types: [],
+                    token_endpoint_auth_method: 'client_secret_basic',
+                }),
+                headers: { 'Content-Type': 'application/json' },
+            })
+
+            expect(registrationResult.status).toBe(201)
+            const registration = await registrationResult.json()
+            expect(registration.client_id).toBeTruthy()
+            expect(registration.client_secret).toBeTruthy()
+
+            const tokenResult = await fetch(`${client.serverUrl}/oidc/token`, {
+                method: 'POST',
+                body: new URLSearchParams({
+                    grant_type: 'client_credentials',
+                }).toString(),
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                    authorization: `Basic ${Buffer.from(`${registration.client_id}:${registration.client_secret}`).toString('base64')}`,
+                },
+            })
+            expect(tokenResult.status).toBe(200)
+            const token = await tokenResult.json()
+            expect(token.access_token).toBeTruthy()
+        })
+
+        test('case: root discovery endpoints ignore stale bearer tokens', async () => {
+            const client = await makeClientWithNewRegisteredAndLoggedInUser()
+            const staleToken = faker.random.alpha({ count: 43 })
+
+            for (const path of ['/.well-known/openid-configuration', '/.well-known/oauth-authorization-server']) {
+                const result = await fetch(`${client.serverUrl}${path}`, {
+                    headers: { authorization: `Bearer ${staleToken}` },
+                })
+                expect(result.status).toBe(200)
+                const metadata = await result.json()
+                expect(metadata.issuer).toBeTruthy()
+                expect(metadata.authorization_endpoint).toContain('/oidc/auth')
+            }
         })
 
         test('case: token (implicit flow)', async () => {

@@ -9,6 +9,7 @@ const { RESIDENT } = require('@condo/domains/user/constants/common')
 const createConfiguration = require('./configuration')
 const { OIDCBearerTokenKeystonePatch } = require('./OIDCBearerTokenKeystonePatch')
 const { getOIDCSharedRedirectURIHandler } = require('./OIDCSharedRedirectURIHandler')
+const { extractPermissionScopes, getEnabledOidcClient, isDynamicallyRegisteredOidcClient, PERMISSIONS_REQUIRED_TOKEN_ACCESS_MODE, renderConsentPage } = require('./permissionScopes')
 
 
 const logger = getLogger()
@@ -137,75 +138,46 @@ class OIDCMiddleware {
         // NOTE(SavelevMatthew): small middleware to adjust redirect uri
         app.post('/oidc/token', getOIDCSharedRedirectURIHandler(provider))
 
-        app.get('/oidc/interaction/:uid', setNoCache, _corsMiddleware, async (req, res) => {
-            /*
-                This code is based on: https://github.com/panva/node-oidc-provider/blob/main/example/routes/express.js
-
-                Important notes about interactionResult from: https://github.com/panva/node-oidc-provider
-
-                // result should be an object with some or all the following properties
-                {
-                  // authentication/login prompt got resolved, omit if no authentication happened, i.e. the user
-                  // cancelled
-                  login: {
-                    accountId: '7ff1d19a-d3fd-4863-978e-8cce75fa880c', // logged-in account id
-                    acr: string, // acr value for the authentication
-                    remember: boolean, // true if provider should use a persistent cookie rather than a session one, defaults to true
-                    ts: number, // unix timestamp of the authentication, defaults to now()
-                  },
-
-                  // consent was given by the user to the client for this session
-                  consent: {
-                    grantId: string, // the identifer of Grant object you saved during the interaction, resolved by Grant.prototype.save()
-                  },
-
-                  ['custom prompt name resolved']: {},
-                }
-
-                // optionally, interactions can be primaturely exited with a an error by providing a result
-                // object as follow:
-                {
-                  // an error field used as error code indicating a failure during the interaction
-                  error: 'access_denied',
-
-                  // an optional description for this error
-                  error_description: 'Insufficient permissions: scope out of reach for this Account',
-                }
-
-            */
-
-            // TODO(pahaz): we need to think about claims
-
-            try {
-                let interactionDetails = await provider.interactionDetails(req, res)
-
-                const methods = interactionDetails?.params?.methods || null
-
-                if (!req.user) {
-                    res.redirect(`/auth/signin?next=${req.url}&flow=oidc${methods ? '&methods=' + methods : ''}`)
-                    return
-                }
-
-                const accountId = req.user.id
-                const clientId = interactionDetails.params.client_id
-                const requestedScopes = interactionDetails.params.scope || 'openid'
-
-                const grant = new provider.Grant({
+        async function finishInteraction (req, res, interactionDetails, { grantedPermissions, includeConsent = true } = {}) {
+            const accountId = req.user.id
+            const clientId = interactionDetails.params.client_id
+            const requestedScopes = interactionDetails.params.scope || 'openid'
+            const permissionScopes = new Set(extractPermissionScopes(requestedScopes))
+            const consentMode = Array.isArray(grantedPermissions)
+            const result = {
+                login: {
                     accountId,
-                    clientId,
-                })
-                grant.addOIDCScope(requestedScopes)
+                },
+            }
+
+            if (includeConsent) {
+                let grant
+                if (interactionDetails.grantId) {
+                    // Reuse the existing grant on re-authorization, so previously
+                    // consented scopes are incrementally extended instead of replaced
+                    grant = await provider.Grant.find(interactionDetails.grantId)
+                }
+                if (!grant) {
+                    grant = new provider.Grant({
+                        accountId,
+                        clientId,
+                    })
+                }
+
+                const oidcScopes = requestedScopes.split(/\s+/).filter(scope => scope && !permissionScopes.has(scope))
+                grant.addOIDCScope(oidcScopes.join(' ') || 'openid')
 
                 const { prompt: { details } } = interactionDetails
-                
+
                 if (details.missingOIDCScope) {
-                    logger.warn({
-                        msg: 'add OIDC scope',
-                        data: {
-                            missingOIDCScope: details.missingOIDCScope,
-                        },
-                    })
-                    grant.addOIDCScope(details.missingOIDCScope.join(' '))
+                    const missingOIDCScope = details.missingOIDCScope.filter(scope => !permissionScopes.has(scope))
+                    if (missingOIDCScope.length) {
+                        logger.warn({
+                            msg: 'add OIDC scope',
+                            data: { missingOIDCScope },
+                        })
+                        grant.addOIDCScope(missingOIDCScope.join(' '))
+                    }
                 }
                 if (details.missingOIDCClaims) {
                     logger.warn({
@@ -216,30 +188,108 @@ class OIDCMiddleware {
                     })
                     grant.addOIDCClaims(details.missingOIDCClaims)
                 }
+
+                const resourceScopes = new Map()
                 if (details.missingResourceScopes) {
                     // eslint-disable-next-line no-restricted-syntax
                     for (const [indicator, scopes] of Object.entries(details.missingResourceScopes)) {
-                        logger.warn({
-                            msg: 'add resource scope ',
-                            data: { indicator, scopes },
-                        })
-
-                        grant.addResourceScope(indicator, scopes.join(' '))
+                        const scopesToGrant = consentMode
+                            ? scopes.filter(scope => !permissionScopes.has(scope))
+                            : scopes
+                        if (scopesToGrant.length) resourceScopes.set(indicator, new Set(scopesToGrant))
                     }
                 }
 
-                const grantId = await grant.save()
-                const result = {
-                    login: {
-                        accountId,
-                    },
-                    consent: {
-                        grantId,
-                    },
+                if (consentMode && grantedPermissions.length) {
+                    const resourceParam = interactionDetails.params.resource
+                    const missingResourceIndicators = Object.keys(details.missingResourceScopes || {})
+                    if (Array.isArray(resourceParam) && resourceParam.length !== 1) {
+                        throw new Error('Permission scopes require exactly one OAuth resource indicator')
+                    }
+                    const indicator = Array.isArray(resourceParam)
+                        ? resourceParam[0]
+                        : resourceParam || missingResourceIndicators[0]
+                    if (!indicator) {
+                        throw new Error('Permission scopes require an OAuth resource indicator')
+                    }
+                    if (!resourceScopes.has(indicator)) resourceScopes.set(indicator, new Set())
+                    for (const permission of grantedPermissions) {
+                        resourceScopes.get(indicator).add(permission)
+                    }
                 }
 
-                logger.info({ msg: 'interaction finished', data: { data: interactionDetails, result } })
-                await provider.interactionFinished(req, res, result, { mergeWithLastSubmission: false })
+                // eslint-disable-next-line no-restricted-syntax
+                for (const [indicator, scopes] of resourceScopes.entries()) {
+                    logger.warn({
+                        msg: 'add resource scope ',
+                        data: { indicator, scopes: [...scopes] },
+                    })
+
+                    grant.addResourceScope(indicator, [...scopes].join(' '))
+                }
+
+                const grantId = await grant.save()
+                result.consent = { grantId }
+            }
+
+            logger.info({ msg: 'interaction finished', data: { data: interactionDetails, result } })
+            await provider.interactionFinished(req, res, result, {
+                mergeWithLastSubmission: interactionDetails.prompt.name === 'consent',
+            })
+        }
+
+        async function denyInteraction (req, res, description) {
+            await provider.interactionFinished(req, res, {
+                error: 'access_denied',
+                error_description: description,
+            }, { mergeWithLastSubmission: false })
+        }
+
+        /*
+            This code is based on: https://github.com/panva/node-oidc-provider/blob/main/example/routes/express.js
+            TODO(pahaz): we need to think about claims
+        */
+        app.get('/oidc/interaction/:uid', setNoCache, _corsMiddleware, async (req, res) => {
+            try {
+                const interactionDetails = await provider.interactionDetails(req, res)
+                const methods = interactionDetails?.params?.methods || null
+
+                if (!req.user) {
+                    res.redirect(`/auth/signin?next=${req.url}&flow=oidc${methods ? '&methods=' + methods : ''}`)
+                    return
+                }
+
+                const clientId = interactionDetails.params.client_id
+                const oidcClient = await getEnabledOidcClient(clientId)
+                if (!oidcClient) throw new Error('OIDC client not found or disabled')
+                const isDynamicallyRegistered = isDynamicallyRegisteredOidcClient(oidcClient)
+                const isPermissionsRequired = oidcClient?.meta?.tokenAccessMode === PERMISSIONS_REQUIRED_TOKEN_ACCESS_MODE
+                const permissionScopes = extractPermissionScopes(interactionDetails.params.scope)
+                const requiresExplicitConsent = isDynamicallyRegistered || isPermissionsRequired || permissionScopes.length
+
+                if (requiresExplicitConsent && interactionDetails.prompt.name === 'consent') {
+                    const requestedOidcScopes = (interactionDetails.params.scope || 'openid')
+                        .split(/\s+/)
+                        .filter(scope => scope && !permissionScopes.includes(scope))
+                    res.type('html').send(renderConsentPage({
+                        uid: req.params.uid,
+                        clientId,
+                        clientName: oidcClient?.name || oidcClient?.payload?.client_name,
+                        permissions: permissionScopes,
+                        scopes: requestedOidcScopes.length ? requestedOidcScopes : ['openid'],
+                        resource: Array.isArray(interactionDetails.params.resource)
+                            ? interactionDetails.params.resource[0]
+                            : interactionDetails.params.resource,
+                    }))
+                    return
+                }
+
+                // When explicit consent is required, resolving the login prompt must not
+                // silently create a grant. The consent part is submitted only after the
+                // user approves the permission subset on the consent page.
+                await finishInteraction(req, res, interactionDetails, {
+                    includeConsent: !requiresExplicitConsent,
+                })
             } catch (err) {
                 logger.error({ msg: 'error', err })
                 return res.status(400).json({
@@ -248,6 +298,45 @@ class OIDCMiddleware {
                 })
             }
         })
+
+        app.post('/oidc/interaction/:uid', setNoCache, _corsMiddleware, async (req, res) => {
+            try {
+                const interactionDetails = await provider.interactionDetails(req, res)
+                if (!req.user) {
+                    return res.status(401).json({
+                        error: 'login_required',
+                        error_description: 'User is not authenticated',
+                    })
+                }
+
+                if (req.body.action !== 'allow') {
+                    await denyInteraction(req, res, 'The user denied access')
+                    return
+                }
+
+                const requestedPermissions = extractPermissionScopes(interactionDetails.params.scope)
+                const submittedPermissions = Array.isArray(req.body.permissions)
+                    ? req.body.permissions
+                    : req.body.permissions ? [req.body.permissions] : []
+                const grantedPermissions = requestedPermissions.filter(permission => submittedPermissions.includes(permission))
+
+                if (requestedPermissions.length && !grantedPermissions.length) {
+                    await denyInteraction(req, res, 'No permissions were granted')
+                    return
+                }
+
+                await finishInteraction(req, res, interactionDetails, requestedPermissions.length
+                    ? { grantedPermissions }
+                    : {})
+            } catch (err) {
+                logger.error({ msg: 'error', err })
+                return res.status(400).json({
+                    error: 'invalid_request',
+                    error_description: err.toString(),
+                })
+            }
+        })
+
         // NOTE: OAuth/OIDC clients (e.g. MCP clients) discover the authorization server
         // by the issuer root URL, but the provider is mounted at /oidc.
         // Expose the discovery document at the root-level well-known paths as well.

@@ -7,6 +7,8 @@ const { getByCondition, getSchemaCtx } = require('@open-condo/keystone/schema')
 const { B2BApp, B2CApp } = require('@condo/domains/miniapp/utils/serverSchema')
 const { OidcClient } = require('@condo/domains/user/utils/serverSchema')
 
+const { DYNAMICALLY_REGISTERED_CLIENT_META_KEY, PERMISSIONS_REQUIRED_TOKEN_ACCESS_MODE } = require('../permissionScopes')
+
 const OIDC_FINGERPRINT = 'create-oidc-client'
 
 class OidcModelClientAdapter {
@@ -173,8 +175,21 @@ class OidcModelClientAdapter {
             },
         }
         const item = await OidcClient.getOne(this.context, { clientId: id, deletedAt: null })
+        const isDynamicallyRegistered = payloadIsEnabled === undefined
         if (!item) {
-            return await OidcClient.create(this.context, { ...dvAndSender, clientId: id, payload: clientPayload, isEnabled, expiresAt })
+            return await OidcClient.create(this.context, {
+                ...dvAndSender,
+                clientId: id,
+                payload: clientPayload,
+                isEnabled,
+                expiresAt,
+                ...(isDynamicallyRegistered
+                    ? { meta: {
+                        [DYNAMICALLY_REGISTERED_CLIENT_META_KEY]: true,
+                        tokenAccessMode: PERMISSIONS_REQUIRED_TOKEN_ACCESS_MODE,
+                    } }
+                    : {}),
+            })
         } else {
             const updateData = { ...dvAndSender, clientId: id, payload: clientPayload, expiresAt }
             // NOTE: don't reset isEnabled on update if it's not provided, so manually disabled clients stay disabled

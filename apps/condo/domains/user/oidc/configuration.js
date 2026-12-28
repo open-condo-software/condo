@@ -6,6 +6,8 @@ const { getById, getByCondition } = require('@open-condo/keystone/schema')
 const { CONDO_SUPPORTED_RESPONSE_TYPES } = require('@condo/domains/user/constants/oidc')
 
 const { createAdapterClass } = require('./adapter')
+const { getKnownPermissionScopes } = require('./permissionScopes')
+
 
 const HTTPS_REGEXP = /^https:/
 
@@ -149,13 +151,16 @@ module.exports = function createConfiguration (context, conf) {
             // Without this feature the provider rejects such requests with invalid_target
             resourceIndicators: {
                 enabled: true,
-                // shortcut: any resource indicator is accepted without a whitelist, since token audience
-                // is not enforced anywhere in condo yet - upgrade to a whitelist when it is
+                // shortcut: any resource indicator is accepted without a whitelist. Audience-bearing tokens
+                // are limited to explicitly granted permission scopes - upgrade to a whitelist when resource servers are known
                 getResourceServerInfo: async (ctx, resourceIndicator, client) => ({
-                    scope: 'openid offline_access phone email',
+                    scope: `openid offline_access phone email ${getKnownPermissionScopes().join(' ')}`,
                     audience: resourceIndicator,
                 }),
                 defaultResource: async (ctx, client) => undefined,
+                // Tokens for permission-scoped API flows are meant for the granted resource,
+                // not for userinfo, so the resource does not have to be repeated at the token endpoint.
+                useGrantedResource: async () => true,
             },
 
             // https://github.com/panva/node-oidc-provider/blob/main/docs/README.md#featuresjwtintrospection - JWT Response for OAuth Token Introspection
