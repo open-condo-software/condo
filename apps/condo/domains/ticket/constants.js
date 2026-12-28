@@ -64,6 +64,23 @@ const BULK_UPDATE_ALLOWED_FIELDS = [
 
 const SUPPORT_ALLOWED_FIELDS_FOR_SENT_TO_AUTHORITIES_TICKETS = ['status', 'dv', 'sender']
 
+/**
+ * Token permissions for scoped access tokens (see TokenAccessCheck).
+ * Incident mutations are covered by `canManageIncidents`, which also allows updates.
+ * `canCreateIncident` grants creation only, without update rights.
+ *
+ * @type {{}}
+ */
+const TOKEN_ACCESS_PERMISSIONS = {
+    canCreateIncident: {
+        operations: [
+            'createIncident',
+            'createIncidentProperty',
+            'createIncidentClassifierIncident',
+        ],
+    },
+}
+
 module.exports = {
     NEW_OR_REOPENED_STATUS_TYPE,
     PROCESSING_STATUS_TYPE,
@@ -83,4 +100,5 @@ module.exports = {
     MAX_DETAILS_LENGTH,
     BULK_UPDATE_ALLOWED_FIELDS,
     SUPPORT_ALLOWED_FIELDS_FOR_SENT_TO_AUTHORITIES_TICKETS,
+    TOKEN_ACCESS_PERMISSIONS,
 }

@@ -14,9 +14,6 @@ loader.getTranslations.mockReturnValue({
     'api.global.tokenScopes.INTERNAL_ERROR': 'Invalid token scopes',
 })
 
-async function canReadTickets () {}
-async function canManageTickets () {}
-
 function createRequestContext (document, scopes, variables = {}) {
     return {
         document: parse(document),
@@ -35,14 +32,7 @@ function createTokenAccessCheck ({ check } = {}) {
     const tokenAccessCheck = new TokenAccessCheck({
         permissions: check ? { canManageTickets: { check } } : {},
     })
-    tokenAccessCheck.preprocessor(GQL_LIST_SCHEMA_TYPE, 'Ticket', {
-        access: {
-            read: canReadTickets,
-            create: canManageTickets,
-            update: canManageTickets,
-            delete: false,
-        },
-    })
+    tokenAccessCheck.preprocessor(GQL_LIST_SCHEMA_TYPE, 'Ticket', {})
     tokenAccessCheck.build({
         lists: {
             Ticket: {
@@ -78,23 +68,19 @@ describe('ApolloTokenScopesPlugin', () => {
         ))).resolves.toBeUndefined()
     })
 
-    test('keeps legacy operation scopes working', async () => {
+    test('rejects legacy operation scopes as misconfigured', async () => {
         const plugin = new ApolloTokenScopesPlugin(null, createTokenAccessCheck())
         const scopes = [{ gqlOperationType: 'query' }]
 
         await expect(resolveOperation(plugin, createRequestContext(
             'query { allTickets { id } }',
             scopes
-        ))).resolves.toBeUndefined()
-        await expect(resolveOperation(plugin, createRequestContext(
-            'mutation { updateTicket(id: "1", data: {}) { id } }',
-            scopes
-        ))).rejects.toMatchObject({ extensions: { code: 'FORBIDDEN' } })
+        ))).rejects.toMatchObject({ extensions: { code: 'INTERNAL_ERROR' } })
     })
 
-    test('allows operations covered by v2 permissions', async () => {
+    test('allows operations covered by permissions', async () => {
         const plugin = new ApolloTokenScopesPlugin(null, createTokenAccessCheck())
-        const scopes = { v: 2, permissions: ['canReadTickets'] }
+        const scopes = { permissions: ['canReadTickets'] }
 
         await expect(resolveOperation(plugin, createRequestContext(
             'query { allTickets { id } }',
@@ -109,7 +95,7 @@ describe('ApolloTokenScopesPlugin', () => {
     test('passes operation arguments to application hooks', async () => {
         const check = jest.fn(({ operation }) => Boolean(operation.args?.data?.deletedAt))
         const plugin = new ApolloTokenScopesPlugin(null, createTokenAccessCheck({ check }))
-        const scopes = { v: 2, permissions: ['canManageTickets'] }
+        const scopes = { permissions: ['canManageTickets'] }
 
         await expect(resolveOperation(plugin, createRequestContext(
             'mutation SoftDelete($data: TicketUpdateInput!) { updateTicket(id: "1", data: $data) { id } }',
@@ -130,7 +116,7 @@ describe('ApolloTokenScopesPlugin', () => {
 
     test('rejects subscriptions and introspection in scoped sessions', async () => {
         const plugin = new ApolloTokenScopesPlugin(null, createTokenAccessCheck())
-        const scopes = { v: 2, permissions: ['canReadTickets'] }
+        const scopes = { permissions: ['canReadTickets'] }
 
         await expect(resolveOperation(plugin, createRequestContext(
             'subscription { ticketChanged { id } }',
@@ -144,7 +130,7 @@ describe('ApolloTokenScopesPlugin', () => {
 
     test('checks operations hidden inside fragments', async () => {
         const plugin = new ApolloTokenScopesPlugin(null, createTokenAccessCheck())
-        const scopes = { v: 2, permissions: ['canReadTickets'] }
+        const scopes = { permissions: ['canReadTickets'] }
 
         await expect(resolveOperation(plugin, createRequestContext(
             'query { ...Frag } fragment Frag on Query { allTickets { id } }',
@@ -169,7 +155,7 @@ describe('ApolloTokenScopesPlugin', () => {
 
     test('allows __typename in scoped sessions', async () => {
         const plugin = new ApolloTokenScopesPlugin(null, createTokenAccessCheck())
-        const scopes = { v: 2, permissions: ['canReadTickets'] }
+        const scopes = { permissions: ['canReadTickets'] }
 
         await expect(resolveOperation(plugin, createRequestContext(
             'query { allTickets { id __typename } __typename }',
@@ -182,7 +168,7 @@ describe('ApolloTokenScopesPlugin', () => {
 
         await expect(resolveOperation(plugin, createRequestContext(
             'query { allTickets { id } }',
-            { v: 2, permissions: [] }
+            { permissions: [] }
         ))).rejects.toMatchObject({ extensions: { code: 'INTERNAL_ERROR' } })
     })
 })

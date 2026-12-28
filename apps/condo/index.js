@@ -25,11 +25,14 @@ const { getWebhookModels } = require('@open-condo/webhooks/schema')
 const { getWebhookTasks } = require('@open-condo/webhooks/tasks')
 
 const { PaymentLinkMiddleware } = require('@condo/domains/acquiring/PaymentLinkMiddleware')
+const { FLOW_TOKEN_PERMISSIONS } = require('@condo/domains/ai/constants')
 const { WEBHOOK_EVENTS } = require('@condo/domains/common/constants/webhooks')
+const { tokenAccessCheck } = require('@condo/domains/common/utils/tokenAccess')
 const { VersioningMiddleware } = require('@condo/domains/common/utils/VersioningMiddleware')
 const { ACCESS_TOKEN_SESSION_ID_PREFIX } = require('@condo/domains/miniapp/constants')
 const { VoIPMiddleware } = require('@condo/domains/miniapp/VoIPMiddleware')
 const { UnsubscribeMiddleware } = require('@condo/domains/notification/UnsubscribeMiddleware')
+const { TOKEN_ACCESS_PERMISSIONS } = require('@condo/domains/ticket/constants')
 const { UserExternalIdentityMiddleware } = require('@condo/domains/user/integration/UserExternalIdentityMiddleware')
 const { OIDCMiddleware } = require('@condo/domains/user/oidc')
 
@@ -70,6 +73,10 @@ const schemas = () => [
     require('@condo/domains/ai/schema'),
     getWebhookModels('@app/condo/schema.graphql', WEBHOOK_EVENTS),
     require('@open-condo/files/schema'),
+]
+
+const schemasPreprocessors = () => [
+    tokenAccessCheck.preprocessor,
 ]
 
 const tasks = () => [
@@ -183,10 +190,22 @@ setupMessaging({
     },
 })
 
-module.exports = prepareKeystone({
+// Domain-owned token permissions must be registered before prepareKeystone builds the registry
+tokenAccessCheck.registerPermissions(TOKEN_ACCESS_PERMISSIONS)
+
+const preparedKeystone = prepareKeystone({
     extendExpressApp,
-    schemas, tasks, queues: ['low', 'medium', 'high'],
+    schemas, schemasPreprocessors, tasks, queues: ['low', 'medium', 'high'],
     apps, lastApp,
     ui: { hooks: require.resolve('@app/condo/admin-ui') },
     authStrategyOpts,
+    tokenAccessCheck,
 })
+
+// Startup validation: flow token permissions must exist in the compiled registry.
+// prepareKeystone builds the registry synchronously, so by this point it is compiled.
+for (const permissions of Object.values(FLOW_TOKEN_PERMISSIONS)) {
+    tokenAccessCheck.assertPermissions(permissions)
+}
+
+module.exports = preparedKeystone

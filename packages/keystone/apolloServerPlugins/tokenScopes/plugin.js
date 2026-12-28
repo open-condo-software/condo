@@ -15,20 +15,11 @@ const { extractQueriesAndMutationsFromRequest } = require('../utils/requests')
 
 const logger = getLogger('token-scopes')
 
-const legacyTokenScopeSchema = z.object({
-    gqlOperationType: z.enum(['query', 'mutation']),
-    gqlOperationNames: z.array(z.string()).optional(),
-})
-
-const permissionTokenScopesSchema = z.object({
-    v: z.literal(2),
-    permissions: z.array(z.string()).min(1),
-})
-
 const tokenScopesSchema = z.union([
     z.undefined(),
-    z.array(legacyTokenScopeSchema),
-    permissionTokenScopesSchema,
+    z.object({
+        permissions: z.array(z.string()).min(1),
+    }),
 ])
 
 class ApolloTokenScopesPlugin {
@@ -64,7 +55,7 @@ class ApolloTokenScopesPlugin {
                 source: tokenMeta.source,
                 provider: tokenMeta.provider,
                 clientID: tokenMeta.clientID,
-                scopeVersion: tokenMeta._scopes?.v || 'legacy',
+                permissions: tokenMeta._scopes?.permissions,
             } : undefined,
             userId: req?.session?.keystoneItemId,
             sessionId: req?.sessionID,
@@ -77,32 +68,6 @@ class ApolloTokenScopesPlugin {
             message: 'Request is rejected because it contains queries or mutations, not allowed for current session scopes',
             messageForUser: 'api.global.tokenScopes.FORBIDDEN',
         }, requestContext.context)
-    }
-
-    #checkLegacyScopes (tokenScopes, operations, requestContext) {
-        for (const op of operations) {
-            let allowed = false
-
-            for (const scope of tokenScopes) {
-                const allowedOperationType = scope.gqlOperationType
-                if (allowedOperationType !== op.type) {
-                    continue
-                }
-
-                const allowedOperationNames = scope.gqlOperationNames
-                if (!allowedOperationNames) {
-                    allowed = true
-                    break
-                } else if (allowedOperationNames.includes(op.name)) {
-                    allowed = true
-                    break
-                }
-            }
-
-            if (!allowed) {
-                this.#throwForbiddenOperation(requestContext, op)
-            }
-        }
     }
 
     async #checkPermissionScopes (tokenScopes, operations, requestContext) {
@@ -168,11 +133,7 @@ class ApolloTokenScopesPlugin {
             this.#throwForbiddenOperation(requestContext, introspectionOperation)
         }
 
-        if (Array.isArray(tokenScopes)) {
-            this.#checkLegacyScopes(tokenScopes, operations, requestContext)
-        } else {
-            await this.#checkPermissionScopes(tokenScopes, operations, requestContext)
-        }
+        await this.#checkPermissionScopes(tokenScopes, operations, requestContext)
     }
 
     requestDidStart () {

@@ -3,10 +3,6 @@ const { TokenAccessCheck } = require('./accessCheck')
 const { GQL_CUSTOM_SCHEMA_TYPE, GQL_LIST_SCHEMA_TYPE } = require('../../schema')
 
 
-async function canReadTickets () {}
-async function canManageTickets () {}
-async function canShareTicket () {}
-
 function createTicketList () {
     return {
         gqlNames: {
@@ -25,14 +21,7 @@ function createTicketList () {
 }
 
 function registerTicketSchema (tokenAccessCheck) {
-    tokenAccessCheck.preprocessor(GQL_LIST_SCHEMA_TYPE, 'Ticket', {
-        access: {
-            read: canReadTickets,
-            create: canManageTickets,
-            update: canManageTickets,
-            delete: false,
-        },
-    })
+    tokenAccessCheck.preprocessor(GQL_LIST_SCHEMA_TYPE, 'Ticket', {})
 }
 
 function buildTokenAccessCheck (config) {
@@ -43,7 +32,7 @@ function buildTokenAccessCheck (config) {
 }
 
 describe('TokenAccessCheck', () => {
-    test('generates list permissions from schema access function names', () => {
+    test('generates canRead/canManage list permissions by naming convention', () => {
         const tokenAccessCheck = buildTokenAccessCheck()
 
         expect(tokenAccessCheck.permissions.get('canReadTickets').operations).toEqual(new Set([
@@ -57,38 +46,21 @@ describe('TokenAccessCheck', () => {
             'mutation:createTickets',
             'mutation:updateTicket',
             'mutation:updateTickets',
+            'mutation:deleteTicket',
+            'mutation:deleteTickets',
         ]))
     })
 
-
-    test('unwraps original access hidden by schema plugin wrappers', () => {
-        async function wrappedAccess () {}
-        wrappedAccess.originalAccess = {
-            read: canReadTickets,
-            create: canManageTickets,
-            update: false,
-            delete: false,
-        }
-
-        const tokenAccessCheck = new TokenAccessCheck()
-        tokenAccessCheck.preprocessor(GQL_LIST_SCHEMA_TYPE, 'Ticket', { access: wrappedAccess })
-        tokenAccessCheck.build({ lists: { Ticket: createTicketList() } })
-
-        expect(tokenAccessCheck.permissions.get('canReadTickets').operations).toContain('query:allTickets')
-        expect(tokenAccessCheck.permissions.get('canManageTickets').operations).toContain('mutation:createTicket')
-    })
-
-    test('generates custom service permissions from schema access function names', () => {
+    test('generates canExecute service permissions by naming convention', () => {
         const tokenAccessCheck = new TokenAccessCheck()
         tokenAccessCheck.preprocessor(GQL_CUSTOM_SCHEMA_TYPE, 'ShareTicketService', {
             mutations: [{
-                access: canShareTicket,
                 schema: 'shareTicket(data: ShareTicketInput!): ShareTicketOutput',
             }],
         })
         tokenAccessCheck.build({ lists: {} })
 
-        expect(tokenAccessCheck.permissions.get('canShareTicket').operations).toEqual(new Set([
+        expect(tokenAccessCheck.permissions.get('canExecuteShareTicket').operations).toEqual(new Set([
             'mutation:shareTicket',
         ]))
     })
@@ -159,20 +131,18 @@ describe('TokenAccessCheck', () => {
             { session: { keystoneSessionMeta: {} } },
             ['canReadTickets', 'canCreateTicket']
         )).toEqual({
-            v: 2,
             permissions: ['canReadTickets', 'canCreateTicket'],
         })
 
         expect(tokenAccessCheck.createScopePayload(
-            { session: { keystoneSessionMeta: { _scopes: { v: 2, permissions: ['canCreateTicket'] } } } },
+            { session: { keystoneSessionMeta: { _scopes: { permissions: ['canCreateTicket'] } } } },
             ['canReadTickets', 'canCreateTicket']
         )).toEqual({
-            v: 2,
             permissions: ['canCreateTicket'],
         })
 
         expect(tokenAccessCheck.createScopePayload(
-            { session: { keystoneSessionMeta: { _scopes: { v: 2, permissions: ['canReadTickets'] } } } },
+            { session: { keystoneSessionMeta: { _scopes: { permissions: ['canReadTickets'] } } } },
             ['canCreateTicket']
         )).toBeNull()
     })

@@ -1,4 +1,6 @@
 const { parse } = require('graphql')
+const upperFirst = require('lodash/upperFirst')
+const pluralize = require('pluralize')
 
 const { GQL_CUSTOM_SCHEMA_TYPE, GQL_LIST_SCHEMA_TYPE } = require('../../schema')
 
@@ -31,19 +33,6 @@ function isPermissionName (name) {
     return typeof name === 'string' && /^can[A-Z]/.test(name)
 }
 
-
-function unwrapPluginAccess (access) {
-    while (typeof access === 'function' && access.originalAccess) {
-        access = access.originalAccess
-    }
-    return access
-}
-
-function getAccessPermissionName (access) {
-    if (typeof access !== 'function') return null
-    return isPermissionName(access.name) ? access.name : null
-}
-
 function getCustomOperationName (schema) {
     const match = schema.match(/^\s*([A-Za-z_]\w*)\s*\(/)
     if (match) return match[1]
@@ -65,9 +54,14 @@ class TokenAccessCheck {
         }
     }
 
+    registerPermissions (permissions) {
+        if (this.compiled) throw new Error('TokenAccessCheck: registerPermissions must be called before build()')
+        Object.assign(this.customPermissions, permissions)
+    }
+
     registerSchema (schemaType, name, schema) {
         if (schemaType === GQL_LIST_SCHEMA_TYPE) {
-            this.listSchemas.set(name, { access: unwrapPluginAccess(schema.access) })
+            this.listSchemas.set(name, true)
             return
         }
 
@@ -75,13 +69,8 @@ class TokenAccessCheck {
 
         for (const [operationsKey, type] of [['queries', 'query'], ['mutations', 'mutation']]) {
             for (const operation of schema[operationsKey] || []) {
-                if (!operation.access) continue
                 const operationName = getCustomOperationName(operation.schema)
-                this.customOperations.set(`${type}:${operationName}`, {
-                    type,
-                    name: operationName,
-                    permission: getAccessPermissionName(operation.access),
-                })
+                this.customOperations.set(`${type}:${operationName}`, { type, name: operationName })
             }
         }
     }
@@ -146,13 +135,17 @@ class TokenAccessCheck {
         this.permissions = new Map()
         this.operationTypes = new Map()
 
-        for (const [listKey, listSchema] of this.listSchemas.entries()) {
+        // Permission names follow the same convention as B2BAppAccessRightSet fields:
+        // canRead<Plural>, canManage<Plural> for lists, canExecute<Name> for custom services
+        for (const listKey of this.listSchemas.keys()) {
             const list = keystone.lists[listKey]
             if (!list) throw new Error(`TokenAccessCheck: list "${listKey}" is not registered in Keystone`)
 
+            const pluralListName = pluralize.plural(listKey)
             for (const [crudOperation, gqlNames] of Object.entries(CRUD_OPERATION_GQL_NAMES)) {
-                const access = listSchema.access[crudOperation]
-                if (!access) continue
+                const permission = crudOperation === 'read'
+                    ? `canRead${pluralListName}`
+                    : `canManage${pluralListName}`
 
                 for (const [type, gqlNameKey] of gqlNames) {
                     const operationName = list.gqlNames[gqlNameKey]
@@ -160,16 +153,14 @@ class TokenAccessCheck {
                         throw new Error(`TokenAccessCheck: list "${listKey}" has no gqlName "${gqlNameKey}"`)
                     }
                     this._addOperationType(type, operationName)
-
-                    const permission = getAccessPermissionName(access)
-                    if (permission) this._addPermissionOperation(permission, type, operationName)
+                    this._addPermissionOperation(permission, type, operationName)
                 }
             }
         }
 
         for (const operation of this.customOperations.values()) {
             this._addOperationType(operation.type, operation.name)
-            if (operation.permission) this._addPermissionOperation(operation.permission, operation.type, operation.name)
+            this._addPermissionOperation(`canExecute${upperFirst(operation.name)}`, operation.type, operation.name)
         }
 
         for (const [permission, config] of Object.entries(this.customPermissions)) {
@@ -215,7 +206,7 @@ class TokenAccessCheck {
         let effectivePermissions = permissions
 
         if (parentScopes) {
-            if (parentScopes.v !== 2 || !Array.isArray(parentScopes.permissions)) return null
+            if (!Array.isArray(parentScopes.permissions)) return null
             const parentPermissions = new Set(parentScopes.permissions)
             effectivePermissions = permissions.filter(permission => parentPermissions.has(permission))
         }
@@ -223,7 +214,6 @@ class TokenAccessCheck {
         if (!effectivePermissions.length) return null
 
         return {
-            v: 2,
             permissions: effectivePermissions,
         }
     }

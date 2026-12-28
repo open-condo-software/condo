@@ -87,7 +87,7 @@ function OIDCBearerTokenKeystonePatch (app, context) {
                         return res.end()
                     }
                     if (permissions.length) {
-                        meta._scopes = { v: 2, permissions }
+                        meta._scopes = { permissions }
                     }
                     await keystone._sessionManager.startAuthedSession(req, {
                         item: { id: account },
