@@ -295,6 +295,27 @@ function setupOrganizationForCheckFrontend () {
     return getEmployeeSessionWithVisibleTickets(adminToken, organizationId, { isDefault: true })
 }
 
+async function waitForTicketTableRows (page) {
+    await page.waitForSelector('h1', { timeout: BROWSER_WAIT_TIMEOUT })
+
+    try {
+        return await page.waitForSelector('[data-cy="ticket__table"] .ant-table-row-level-0', {
+            timeout: BROWSER_WAIT_TIMEOUT,
+        })
+    } catch (err) {
+        await page.reload({ waitUntil: 'load' })
+        await page.waitForSelector('h1', { timeout: BROWSER_WAIT_TIMEOUT })
+        try {
+            return await page.waitForSelector('[data-cy="ticket__table"] .ant-table-row-level-0', {
+                timeout: BROWSER_WAIT_TIMEOUT,
+            })
+        } catch (retryErr) {
+            await page.screenshot({ path: `apps/condo/k6/screenshots/ticketTableTimeout${__ITER}.png` })
+            throw new Error(`k6 ticket browser check failed: ticket table rows did not appear at ${page.url()}`)
+        }
+    }
+}
+
 async function findOpenTicketId (page) {
     const rows = page.locator('[data-cy="ticket__table"] .ant-table-row-level-0')
     const rowCount = await rows.count()
@@ -332,12 +353,19 @@ export function setup () {
         propertyId,
     }
 
-    createTicket(setupData)
-    createTicket(setupData)
+    requireMutationResult(createTicket(setupData), 'data.obj.id', 'k6 ticket setup failed: could not create the first setup ticket')
+    requireMutationResult(createTicket(setupData), 'data.obj.id', 'k6 ticket setup failed: could not create the second setup ticket')
 
     const organizationForCheckFrontend = setupOrganizationForCheckFrontend()
     if (organizationForCheckFrontend.cookie && organizationForCheckFrontend.organizationLinkId) {
         ensureOpenTicketFixture(token, organizationForCheckFrontend)
+    } else {
+        ensureOpenTicketFixture(token, {
+            userToken: token,
+            organizationId,
+            organizationLinkId,
+            propertyId,
+        })
     }
 
     return {
@@ -456,12 +484,10 @@ export async function checkFrontend (data) {
     ])
 
     try {
-        await page.goto(BASE_APP_URL, { waitUntil: 'domcontentloaded' })
+        await page.goto(BASE_APP_URL, { waitUntil: 'load' })
         await page.screenshot({ path: `apps/condo/k6/screenshots/ticketNavigation${__ITER}.png` })
 
-        const ticketTable = await page.waitForSelector('[data-cy="ticket__table"] .ant-table-row-level-0', {
-            timeout: BROWSER_WAIT_TIMEOUT,
-        })
+        const ticketTable = await waitForTicketTableRows(page)
         await ticketTable.isVisible()
 
         await page.screenshot({ path: `apps/condo/k6/screenshots/ticketTableLoadCompleted${__ITER}.png` })
@@ -481,7 +507,7 @@ export async function checkFrontend (data) {
             throw new Error('k6 ticket browser check failed: no Open ticket visible in the table')
         }
 
-        await page.goto(BASE_APP_URL + '/' + ticketId, { waitUntil: 'domcontentloaded' })
+        await page.goto(BASE_APP_URL + '/' + ticketId, { waitUntil: 'load' })
         await page.waitForSelector('h1', { timeout: BROWSER_WAIT_TIMEOUT })
 
         const ticketH1 = await page.locator('h1').textContent()
@@ -544,6 +570,9 @@ export async function checkFrontend (data) {
         if (!restoredTicket.status || restoredTicket.status.id !== OPEN_STATUS_ID) {
             throw new Error(`k6 ticket browser check failed: ticket ${ticketId} was not restored to Open`)
         }
+    } catch (err) {
+        await page.screenshot({ path: `apps/condo/k6/screenshots/ticketBrowserFailure${__ITER}.png` })
+        throw err
     } finally {
         await page.close()
         await context.close()
