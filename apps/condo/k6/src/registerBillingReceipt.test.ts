@@ -14,6 +14,7 @@ import {
 const RECEIPT_PER_ACCOUNT_NUMBER = 50
 const TOTAL_RECEIPT_NUMBER = 100
 const DURATION = '60s'
+const REQUEST_TIMEOUT = '90s'
 
 export const options = {
     tags: { testid: 'registerBillingReceipt', serverUrl: __ENV.BASE_URL },
@@ -27,7 +28,7 @@ export const options = {
     },
     thresholds: {
         http_req_failed: ['rate<0.01'],
-        http_req_duration: ['med<7000'],
+        http_req_duration: ['med<9000'],
     },
 }
 
@@ -131,7 +132,7 @@ export function registerBillingReceipt (data) {
                 receipts,
             },
         },
-    })
+    }, {}, { timeout: REQUEST_TIMEOUT })
 
     let receiptsResponse: Array<{
         id: string

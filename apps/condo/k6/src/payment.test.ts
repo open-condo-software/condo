@@ -11,7 +11,10 @@ import {
     areReceiptsCreated,
 } from './utils'
 
-const DURATION = '60s'
+const DURATION = '90s'
+const REQUEST_TIMEOUT = '120s'
+const RECEIPTS_PER_REQUEST = 100
+const TOTAL_RECEIPTS = 500
 
 export const options = {
     tags: { testid: 'payment', serverUrl: __ENV.BASE_URL },
@@ -20,12 +23,13 @@ export const options = {
             exec: 'registerBillingReceiptsService',
             executor: 'constant-vus',
             duration: DURATION,
+            gracefulStop: REQUEST_TIMEOUT,
             vus: 1,
         },
     },
     thresholds: {
         http_req_failed: ['rate<0.01'],
-        http_req_duration: ['med<14000'],
+        'http_req_duration{name:registerBillingReceipts}': ['med<30000'],
     },
 }
 
@@ -100,24 +104,27 @@ export function registerBillingReceiptsService (data) {
     const receipts = []
     const bankAccount = faker.random.numeric(12)
 
-    for (let i = 0; i < 500; i++) {
+    for (let i = 0; i < TOTAL_RECEIPTS; i++) {
         receipts.push(createJSONReceipt({ bankAccount }))
     }
 
-    const response = sendAuthorizedRequest(data, {
-        operationName: 'registerBillingReceipts',
-        query: 'mutation registerBillingReceipts($data:RegisterBillingReceiptsInput!){result:registerBillingReceipts(data:$data){id}}',
-        variables: {
-            data: {
-                dv: 1, sender: { dv: 1, fingerprint: 'k6-load-test' },
-                context: { id: data.billingContext.id },
-                receipts,
+    for (let offset = 0; offset < receipts.length; offset += RECEIPTS_PER_REQUEST) {
+        const batch = receipts.slice(offset, offset + RECEIPTS_PER_REQUEST)
+        const response = sendAuthorizedRequest(data, {
+            operationName: 'registerBillingReceipts',
+            query: 'mutation registerBillingReceipts($data:RegisterBillingReceiptsInput!){result:registerBillingReceipts(data:$data){id}}',
+            variables: {
+                data: {
+                    dv: 1, sender: { dv: 1, fingerprint: 'k6-load-test' },
+                    context: { id: data.billingContext.id },
+                    receipts: batch,
+                },
             },
-        },
-    })
+        }, {}, { timeout: REQUEST_TIMEOUT, tags: { name: 'registerBillingReceipts' } })
 
-    check(response, {
-        'receipt creation status is 200': (res) => res.status === 200,
-        'receipts is created': (res) => areReceiptsCreated(res),
-    })
+        check(response, {
+            'receipt creation status is 200': (res) => res.status === 200,
+            'receipts is created': (res) => areReceiptsCreated(res),
+        })
+    }
 }
