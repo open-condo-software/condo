@@ -3,6 +3,7 @@ const path = require('path')
 const { fileURLToPath } = require('url')
 
 const IORedis = require('ioredis')
+const { z } = require('zod')
 
 const conf = require('@open-condo/config')
 
@@ -10,6 +11,17 @@ const { getLogger } = require('./logging')
 
 const KV_CLIENTS = {}
 const logger = getLogger('kv')
+
+const ClusterDbSchema = z.union([
+    z.number().int().nonnegative(),
+    z.string().regex(/^\d+$/).transform(Number),
+])
+
+const ClusterNodesSchema = z.array(
+    z.object({
+        db: ClusterDbSchema.optional(),
+    }).loose()
+)
 
 const getKVPrefix = () => {
     const toPath = urlOrPath => urlOrPath instanceof URL ? fileURLToPath(urlOrPath) : urlOrPath
@@ -51,34 +63,76 @@ const PREFIX = getKVPrefix()
  * @return {number}
  */
 function resolveClusterDb (nodes) {
-    if (!Array.isArray(nodes)) {
-        throw new Error('Cluster KV URL must be a JSON array of nodes')
+    const parseResult = ClusterNodesSchema.safeParse(nodes)
+    if (!parseResult.success) {
+        throw new Error('Invalid cluster db value. Expected a JSON array of nodes with a non-negative integer db')
     }
 
-    let resolvedDb
+    const uniqueDbs = [...new Set(
+        parseResult.data
+            .map(({ db }) => db)
+            .filter((db) => db !== undefined)
+    )]
 
-    for (const node of nodes) {
-        if (!node || typeof node !== 'object' || node.db === undefined || node.db === null || node.db === '') {
-            continue
-        }
-
-        if (typeof node.db !== 'number' && !(typeof node.db === 'string' && /^\d+$/.test(node.db))) {
-            throw new Error(`Invalid cluster db value "${node.db}". Expected a non-negative integer`)
-        }
-
-        const db = Number(node.db)
-        if (!Number.isInteger(db) || db < 0) {
-            throw new Error(`Invalid cluster db value "${node.db}". Expected a non-negative integer`)
-        }
-
-        if (resolvedDb === undefined) {
-            resolvedDb = db
-        } else if (resolvedDb !== db) {
-            throw new Error(`Cluster nodes must use the same db, got ${resolvedDb} and ${db}`)
-        }
+    if (uniqueDbs.length > 1) {
+        throw new Error(`Cluster nodes must use the same db, got ${uniqueDbs[0]} and ${uniqueDbs[1]}`)
     }
 
-    return resolvedDb === undefined ? 0 : resolvedDb
+    return uniqueDbs[0] ?? 0
+}
+
+function resolveKVUrl (name) {
+    const kvEnvName = `${name.toLowerCase()}_KV_URL`
+    const redisEnvName = `${name.toUpperCase()}_REDIS_URL`
+    let kvUrl = conf[kvEnvName] || conf[redisEnvName] || conf.KV_URL || conf.REDIS_URL
+
+    try {
+        kvUrl = JSON.parse(kvUrl)
+    } catch (err) {
+        /* NOTE: skip that error is legit because your KV_URL might be single instance format, for example redis://127.0.0.1:6379.
+         That will be handled below */
+    }
+
+    if (!kvUrl) {
+        throw new Error(`No KV_URL or REDIS_URL env! You need to set ${kvEnvName} / KV_URL / ${redisEnvName} / REDIS_URL env`)
+    }
+
+    return kvUrl
+}
+
+function createStandaloneKVClient (kvUrl, clientKey, opts) {
+    const clientOptions = { connectionName: clientKey, ...opts.kvOptions }
+    if (!opts.ignorePrefix) clientOptions['keyPrefix'] = PREFIX
+    return new IORedis(kvUrl, clientOptions)
+}
+
+function createClusterKVClient (nodes, clientKey, opts) {
+    // NOTE: ioredis Cluster strips db from startup node entries and stays on db 0.
+    // Read db from JSON first, then pass it through redisOptions so node sockets SELECT it.
+    const clusterOptions = {
+        redisOptions: {
+            connectionName: clientKey,
+            ...opts.kvOptions,
+            db: resolveClusterDb(nodes),
+        },
+    }
+    if (!opts.ignorePrefix) clusterOptions['keyPrefix'] = PREFIX
+    return new IORedis.Cluster(nodes, clusterOptions)
+}
+
+function createKVClient (kvUrl, clientKey, opts) {
+    if (typeof kvUrl === 'string') {
+        return createStandaloneKVClient(kvUrl, clientKey, opts)
+    }
+    return createClusterKVClient(kvUrl, clientKey, opts)
+}
+
+function bindKVClientLogging (client, clientKey) {
+    client.on('connect', () => logger.info({ msg: 'connect', entity: 'IORedis', entityId: clientKey }))
+    client.on('close', () => logger.info({ msg: 'close', entity: 'IORedis', entityId: clientKey }))
+    client.on('reconnecting', (waitTime) => logger.info({ msg: 'reconnecting', entity: 'IORedis', entityId: clientKey, data: { waitTime } }))
+    client.on('error', (err) => logger.error({ msg: 'error', entity: 'IORedis', entityId: clientKey, err }))
+    client.on('end', () => logger.error({ msg: 'end', entity: 'IORedis', entityId: clientKey }))
 }
 
 /**
@@ -99,51 +153,21 @@ function getKVClient (name = 'default', purpose = 'regular', opts = { kvOptions:
     if (!name) throw new Error('getKVClient() without client name')
     if (typeof name !== 'string') throw new Error('getKVClient() name is not a string')
     if (typeof purpose !== 'string') throw new Error('getKVClient() purpose is not a string')
-    if (!KV_CLIENTS[clientKey]) {
-        const kvEnvName = `${name.toLowerCase()}_KV_URL`
-        const redisEnvName = `${name.toUpperCase()}_REDIS_URL`
-        let kvUrl = conf[kvEnvName] || conf[redisEnvName] || conf.KV_URL || conf.REDIS_URL
-        try {
-            kvUrl = JSON.parse(kvUrl)
-        } catch (err) {
-            /* NOTE: skip that error is legit because your KV_URL might be single instance format, for example redis://127.0.0.1:6379.
-             That will be handled below */
-        }
 
-        if (!kvUrl) throw new Error(`No KV_URL or REDIS_URL env! You need to set ${kvEnvName} / KV_URL / ${redisEnvName} / REDIS_URL env`)
-
-        // BUILD STEP! OR SOME CASE WITH REDIS_URL=undefined
-        if (kvUrl === 'undefined') return undefined
-
-        let client
-        if (typeof kvUrl === 'string') {
-            const clientOptions = { connectionName: clientKey, ...opts.kvOptions }
-            if (!opts.ignorePrefix) clientOptions['keyPrefix'] = PREFIX
-            client = new IORedis(kvUrl, clientOptions)
-        } else {
-            // NOTE: ioredis Cluster strips db from startup node entries and stays on db 0.
-            // Read db from JSON first, then pass it through redisOptions so node sockets SELECT it.
-            const clusterOptions = {
-                redisOptions: {
-                    connectionName: clientKey,
-                    ...opts.kvOptions,
-                    db: resolveClusterDb(kvUrl),
-                },
-            }
-            if (!opts.ignorePrefix) clusterOptions['keyPrefix'] = PREFIX
-            client = new IORedis.Cluster(kvUrl, clusterOptions)
-        }
-
-        client.on('connect', () => logger.info({ msg: 'connect', entity: 'IORedis', entityId: clientKey }))
-        client.on('close', () => logger.info({ msg: 'close', entity: 'IORedis', entityId: clientKey }))
-        client.on('reconnecting', (waitTime) => logger.info({ msg: 'reconnecting', entity: 'IORedis', entityId: clientKey, data: { waitTime } }))
-        client.on('error', (err) => logger.error({ msg: 'error', entity: 'IORedis', entityId: clientKey, err }))
-        client.on('end', () => logger.error({ msg: 'end', entity: 'IORedis', entityId: clientKey }))
-
-        KV_CLIENTS[clientKey] = client
+    if (KV_CLIENTS[clientKey]) {
+        return KV_CLIENTS[clientKey]
     }
 
-    return KV_CLIENTS[clientKey]
+    const kvUrl = resolveKVUrl(name)
+
+    // BUILD STEP! OR SOME CASE WITH REDIS_URL=undefined
+    if (kvUrl === 'undefined') return undefined
+
+    const client = createKVClient(kvUrl, clientKey, opts)
+    bindKVClientLogging(client, clientKey)
+    KV_CLIENTS[clientKey] = client
+
+    return client
 }
 
 async function checkMinimalKVDataVersion (version) {

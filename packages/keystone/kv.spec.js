@@ -187,4 +187,16 @@ describe('Key value adapter database selection', () => {
         const { getKVClient } = require('./kv')
         expect(() => getKVClient('clusterDbInvalid')).toThrow(/Invalid cluster db value/)
     })
+
+    test('cluster client rejects mixed db values from node JSON', () => {
+        delete process.env.KV_URL
+        process.env.REDIS_URL = JSON.stringify([
+            { 'port': 7001, 'host': '127.0.0.1', 'db': 1 },
+            { 'port': 7002, 'host': '127.0.0.1', 'db': 2 },
+        ])
+        jest.resetModules()
+
+        const { getKVClient } = require('./kv')
+        expect(() => getKVClient('clusterDbMismatch')).toThrow(/Cluster nodes must use the same db/)
+    })
 })
