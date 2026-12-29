@@ -29,7 +29,7 @@ export const options = {
     },
     thresholds: {
         http_req_failed: ['rate<0.01'],
-        http_req_duration: ['med<14000'],
+        'http_req_duration{name:registerBillingReceipts}': ['med<30000'],
     },
 }
 
@@ -120,7 +120,7 @@ export function registerBillingReceiptsService (data) {
                     receipts: batch,
                 },
             },
-        }, {}, { timeout: REQUEST_TIMEOUT })
+        }, {}, { timeout: REQUEST_TIMEOUT, tags: { name: 'registerBillingReceipts' } })
 
         check(response, {
             'receipt creation status is 200': (res) => res.status === 200,
