@@ -7,7 +7,7 @@ import { MutationFunctionOptions, MutationHookOptions, MutationTuple } from '@ap
 import { TypedDocumentNode } from '@graphql-typed-document-node/core'
 import { EventEmitter } from 'eventemitter3'
 import { DocumentNode } from 'graphql'
-import { get } from 'lodash'
+import get from 'lodash/get'
 
 export const MUTATION_RESULT_EVENT = 'MutationResult'
 
