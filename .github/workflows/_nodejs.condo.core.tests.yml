@@ -22,6 +22,8 @@ on:
 jobs:
   tests:
     runs-on: ${{ inputs.runs-on }}
+    env:
+      CI_RUNNER_MODE: ${{ inputs.runner_mode }}
 
     steps:
       - name: Install git
@@ -120,6 +122,18 @@ jobs:
           compose --profile dbs up -d
           compose up -d --wait nats
 
+          if [[ "$CI_RUNNER_MODE" == vm ]]; then
+            compose up -d --wait --wait-timeout 90 postgresdb-replica
+            compose exec -T postgresdb-replica psql -U postgres -v ON_ERROR_STOP=1 \
+              -c 'ALTER SYSTEM SET fsync = off' \
+              -c 'SELECT pg_reload_conf()'
+            compose exec -T postgresdb-master psql -U postgres -v ON_ERROR_STOP=1 \
+              -c 'ALTER SYSTEM SET fsync = off' \
+              -c "ALTER SYSTEM SET synchronous_standby_names = '*'" \
+              -c "ALTER ROLE postgres SET synchronous_commit = 'remote_apply'" \
+              -c 'SELECT pg_reload_conf()'
+          fi
+
       - name: run tests
         run: |
           mkdir test_logs
@@ -129,6 +143,7 @@ jobs:
           -e PROMETHEUS_USER=$PROMETHEUS_USER \
           -e PROMETHEUS_PASSWORD=$PROMETHEUS_PASSWORD \
           -e GH_REF_NAME=$GH_REF_NAME \
+          -e CI_RUNNER_MODE \
           -v ./test_logs:/app/test_logs --network="host" \
           ${{ secrets.DOCKER_REGISTRY }}/condo/condo-image:${{ inputs.image_tag }} \
           bash -c "./bin/run_condo_domain_tests.sh -s ${{ inputs.shard_index }} -t ${{ inputs.shard_total }}"
