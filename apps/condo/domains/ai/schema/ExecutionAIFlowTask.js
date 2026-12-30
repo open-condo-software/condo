@@ -8,7 +8,7 @@ const cloneDeep = require('lodash/cloneDeep')
 
 const conf = require('@open-condo/config')
 const { canOnlyServerSideWithoutUserRequest, userIsAdminOrIsSupport } = require('@open-condo/keystone/access')
-const { GQLError, GQLErrorCode: { BAD_USER_INPUT } } = require('@open-condo/keystone/errors')
+const { GQLError, GQLErrorCode: { BAD_USER_INPUT, FORBIDDEN } } = require('@open-condo/keystone/errors')
 const { historical, versioned, uuided, tracked, softDeleted, dvAndSender, analytical } = require('@open-condo/keystone/plugins')
 const { GQLListSchema, getSchemaCtx } = require('@open-condo/keystone/schema')
 const { extractReqLocale } = require('@open-condo/locales/extractReqLocale')
@@ -26,10 +26,12 @@ const { executeAIFlow } = require('@condo/domains/ai/tasks')
 const { CUSTOM_FLOW_TYPES_LIST } = require('@condo/domains/ai/utils/flowsConfig')
 const { removeSensitiveDataFromObj } = require('@condo/domains/ai/utils/serverSchema/removeSensitiveDataFromObj')
 const { WRONG_VALUE } = require('@condo/domains/common/constants/errors')
+const { tokenAccessCheck } = require('@condo/domains/common/utils/tokenAccess')
 const { LOCALES } = require('@condo/domains/user/constants/common')
 const { RedisGuard } = require('@condo/domains/user/utils/serverSchema/guards')
 
-const { FLOW_TOKEN_SCOPES } = require('../constants')
+
+const { FLOW_TOKEN_PERMISSIONS } = require('../constants')
 
 const EXECUTION_AI_FLOW_TASK_DEFAULT_RATE_LIMITER = {
     windowSizeInSec: 60 * 60,
@@ -74,6 +76,13 @@ const ERRORS = {
         code: BAD_USER_INPUT,
         type: 'INVALID_USER_FOR_FLOW',
         message: 'Authenticated user should be the same as user who requested this operation for this flow',
+        messageForUser: 'api.ai.executionAIFlowTask.FAILED_TO_COMPLETE_REQUEST',
+    },
+    INSUFFICIENT_TOKEN_PERMISSIONS: {
+        mutation: 'createExecutionAIFlowTask',
+        code: FORBIDDEN,
+        type: 'INSUFFICIENT_TOKEN_PERMISSIONS',
+        message: 'Cannot create a flow token with the requested permissions',
         messageForUser: 'api.ai.executionAIFlowTask.FAILED_TO_COMPLETE_REQUEST',
     },
     INVALID_SELECTED_SKILL_IDS: {
@@ -353,9 +362,9 @@ const ExecutionAIFlowTask = new GQLListSchema('ExecutionAIFlowTask', {
                 }
 
                 if (!isCustomFlow) {
-                    const scopes = FLOW_TOKEN_SCOPES[flowType]
+                    const permissions = FLOW_TOKEN_PERMISSIONS[flowType]
 
-                    if (scopes) {
+                    if (permissions) {
                         if (context.authedItem.id !== resolvedData.user) {
                             throw new GQLError({ ...ERRORS.INVALID_USER_FOR_FLOW }, context)
                         }
@@ -379,9 +388,16 @@ const ExecutionAIFlowTask = new GQLListSchema('ExecutionAIFlowTask', {
 
                 let condoUserToken = null
 
-                const scopesForFlow = FLOW_TOKEN_SCOPES[flowType]
-                if (scopesForFlow) {
+                const permissionsForFlow = FLOW_TOKEN_PERMISSIONS[flowType]
+                if (permissionsForFlow) {
                     const { keystone } = getSchemaCtx('User')
+                    let tokenScopes
+                    try {
+                        tokenScopes = tokenAccessCheck.createScopePayload(context.req, permissionsForFlow)
+                    } catch (err) {
+                        throw new GQLError({ ...ERRORS.INSUFFICIENT_TOKEN_PERMISSIONS, message: err.message }, context)
+                    }
+                    if (!tokenScopes) throw new GQLError(ERRORS.INSUFFICIENT_TOKEN_PERMISSIONS, context)
 
                     const userToken = await keystone._sessionManager.cloneAuthedSession(context.req, {
                         item: { id: context.authedItem.id },
@@ -390,7 +406,7 @@ const ExecutionAIFlowTask = new GQLListSchema('ExecutionAIFlowTask', {
                         meta: {
                             source: 'internal',
                             provider: 'executionAIFlowTask',
-                            _scopes: scopesForFlow,
+                            _scopes: tokenScopes,
                         },
                     })
 

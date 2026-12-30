@@ -6,6 +6,8 @@ const { getById, getByCondition } = require('@open-condo/keystone/schema')
 const { CONDO_SUPPORTED_RESPONSE_TYPES } = require('@condo/domains/user/constants/oidc')
 
 const { createAdapterClass } = require('./adapter')
+const { getKnownPermissionScopes } = require('./permissionScopes')
+
 
 const HTTPS_REGEXP = /^https:/
 
@@ -136,7 +138,30 @@ module.exports = function createConfiguration (context, conf) {
             // deviceFlow: { enabled: true }, // defaults to false
 
             // https://github.com/panva/node-oidc-provider/blob/main/docs/README.md#featuresintrospection - RFC7662 - OAuth 2.0 Token Introspection
-            // introspection: { enabled: true }, // defaults to false
+            // NOTE: required for MCP servers (resource servers) to validate opaque access tokens
+            introspection: { enabled: true }, // defaults to false
+
+            // https://github.com/panva/node-oidc-provider/blob/main/docs/README.md#featuresregistration - OpenID Connect Dynamic Client Registration 1.0
+            // NOTE: required for MCP clients, which register themselves automatically (OAuth 2.1 / RFC7591 flow)
+            // TODO: consider initialAccessToken or policies before enabling on production environments
+            registration: { enabled: true }, // defaults to false
+
+            // https://www.rfc-editor.org/rfc/rfc8707.html - Resource Indicators for OAuth 2.0
+            // NOTE: required for MCP clients, which always send resource=<server-url> in authorization requests.
+            // Without this feature the provider rejects such requests with invalid_target
+            resourceIndicators: {
+                enabled: true,
+                // shortcut: any resource indicator is accepted without a whitelist. Audience-bearing tokens
+                // are limited to explicitly granted permission scopes - upgrade to a whitelist when resource servers are known
+                getResourceServerInfo: async (ctx, resourceIndicator, client) => ({
+                    scope: `openid offline_access phone email ${getKnownPermissionScopes().join(' ')}`,
+                    audience: resourceIndicator,
+                }),
+                defaultResource: async (ctx, client) => undefined,
+                // Tokens for permission-scoped API flows are meant for the granted resource,
+                // not for userinfo, so the resource does not have to be repeated at the token endpoint.
+                useGrantedResource: async () => true,
+            },
 
             // https://github.com/panva/node-oidc-provider/blob/main/docs/README.md#featuresjwtintrospection - JWT Response for OAuth Token Introspection
             // jwtIntrospection: { enabled: true },
@@ -178,7 +203,9 @@ module.exports = function createConfiguration (context, conf) {
             AuthorizationCode: 10 * 60, // 10 minutes in seconds
             IdToken: 1 * 60 * 60, // 1 hour in seconds
             DeviceCode: 10 * 60, // 10 minutes in seconds
-            RefreshToken: 1 * 24 * 60 * 60, // 1 day in seconds
+            // NOTE: long-lived refresh tokens are required for MCP clients,
+            // so users don't need to re-authorize every day
+            RefreshToken: 30 * 24 * 60 * 60, // 30 days in seconds
             Session: 365 * 24 * 60 * 60, // 365 day in seconds
             Interaction: 60 * 60, // 1 hour in seconds
         },
@@ -186,7 +213,9 @@ module.exports = function createConfiguration (context, conf) {
         responseTypes: CONDO_SUPPORTED_RESPONSE_TYPES,
         // TODO(pahaz): think about pkce and keys!
         pkce: {
-            required: () => false,
+            // NOTE: public clients (without a secret, e.g. MCP clients) must use PKCE according to OAuth 2.1.
+            // Confidential clients keep the legacy behavior for backward compatibility
+            required: (ctx, client) => get(client, 'tokenEndpointAuthMethod') === 'none',
         },
         /**
          * @link https://github.com/panva/node-oidc-provider/blob/main/docs/README.md#jwks

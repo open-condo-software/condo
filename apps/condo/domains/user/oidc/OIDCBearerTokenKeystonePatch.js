@@ -4,6 +4,7 @@ const { getLogger } = require('@open-condo/keystone/logging')
 const { getSchemaCtx } = require('@open-condo/keystone/schema')
 
 const { createAdapterClass } = require('./adapter')
+const { extractGrantedPermissionScopes, isPermissionsRequiredOidcClient } = require('./permissionScopes')
 
 const logger = getLogger()
 
@@ -41,13 +42,14 @@ function getOidcToken (req) {
 function OIDCBearerTokenKeystonePatch (app, context) {
     const AdapterClass = createAdapterClass(context)
     const tokens = new AdapterClass('AccessToken')
-    // const grants = new AdapterFactory('Grant')
+    const grants = new AdapterClass('Grant')
 
     app.use(async function oidcBearerTokenPatchMiddleware (req, res, next) {
         // We want to detect request with OIDC AccessToken and without req.user!
         // In such case we need to update req.session and req.user to user from AccessToken!
         const oidcToken = getOidcToken(req)
-        if (oidcToken && !req.path.startsWith('/oidc')) {
+        const isRootDiscovery = req.path === '/.well-known/openid-configuration' || req.path === '/.well-known/oauth-authorization-server'
+        if (oidcToken && !req.path.startsWith('/oidc') && !isRootDiscovery) {
             const token = await tokens.find(oidcToken)
 
             if (!token) {
@@ -70,14 +72,27 @@ function OIDCBearerTokenKeystonePatch (app, context) {
                     // NOTE: create new req.session with authenticated token!
                     // NOTE: probably, we also destroy the current req.session... but it's ok
                     const { keystone } = await getSchemaCtx('User')
+                    const meta = {
+                        source: 'oidc',
+                        provider: 'condo',
+                        clientID,
+                    }
+                    const grant = token.grantId ? await grants.find(token.grantId) : null
+                    const permissions = extractGrantedPermissionScopes(grant, token.aud)
+                    // NOTE: only clients explicitly requiring scoped access are rejected when no permissions
+                    // were granted. Legacy clients keep working unrestricted, even if their tokens carry
+                    // an audience from a resource indicator.
+                    if (!permissions.length && await isPermissionsRequiredOidcClient(clientID)) {
+                        res.sendStatus(403)
+                        return res.end()
+                    }
+                    if (permissions.length) {
+                        meta._scopes = { permissions }
+                    }
                     await keystone._sessionManager.startAuthedSession(req, {
                         item: { id: account },
                         list: keystone.lists['User'],
-                        meta: {
-                            source: 'oidc',
-                            provider: 'condo',
-                            clientID,
-                        },
+                        meta,
                     })
 
                     // It's a copy/past from `@open-keystone/session/src/session.ts:getSessionMiddleware`
