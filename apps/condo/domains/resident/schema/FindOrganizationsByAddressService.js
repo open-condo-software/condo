@@ -21,12 +21,14 @@ const {
 } = require('@condo/domains/resident/utils/serverSchema/findOrganizationsByAddress')
 const { RESIDENT } = require('@condo/domains/user/constants/common')
 const { RedisGuard } = require('@condo/domains/user/utils/serverSchema/guards')
+const { FindOrganizationsByAddressResetter } = require('@condo/domains/user/utils/limits/resetters')
 
 const redisGuard = new RedisGuard()
+const guardResetter = new FindOrganizationsByAddressResetter()
 
 const checkLimits = async (uniqueField, context) => {
     await redisGuard.checkCustomLimitCounters(
-        `find-organizations-by-address-${uniqueField}`,
+        guardResetter.getKey(uniqueField),
         RESIDENT_FIND_ORGANIZATIONS_WINDOW_SEC,
         MAX_RESIDENT_FIND_ORGANIZATIONS_BY_WINDOW_SEC,
         context,
