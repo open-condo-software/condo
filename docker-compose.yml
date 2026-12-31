@@ -53,7 +53,7 @@ services:
     networks:
       - app-network
     healthcheck:
-      test: [ "CMD-SHELL", "pg_isready -U postgres" ]
+      test: [ "CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres" ]
       interval: 5s
       timeout: 5s
       retries: 5
@@ -79,6 +79,11 @@ services:
     depends_on:
       postgresdb-master:
         condition: service_healthy
+    healthcheck:
+      test: [ "CMD-SHELL", "psql -U postgres -Atc 'SELECT status FROM pg_stat_wal_receiver' | grep -qx streaming" ]
+      interval: 5s
+      timeout: 5s
+      retries: 12
 
   redis:
     image: ${REGISTRY}redis:6.2

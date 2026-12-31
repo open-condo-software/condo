@@ -124,10 +124,15 @@ fi
 setup_and_start_services
 
 # TESTS (.test.js)
+test_workers=3
+if [[ "${CI_RUNNER_MODE:-}" == vm ]]; then
+    test_workers=1
+fi
+
 yarn workspace @app/condo test \
     --workerIdleMemoryLimit="256MB" \
     --testTimeout=15000 \
-    -w=3 \
+    -w="$test_workers" \
     --forceExit \
     --silent=false \
     --verbose \
